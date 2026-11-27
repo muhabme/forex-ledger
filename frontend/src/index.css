@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+/* Palette: https://coolors.co/12261f-5f6b66-f5f3ea-fcfbf6-d9d7cf-c4c2bb-1c7a5a-8fd4b4-a9e0c6-b3261e */
+@theme {
+  --color-primary: #12261f;
+  --color-secondary: #1c7a5a;
+  --color-accent: #8fd4b4;
+  --color-accent-hover: #a9e0c6;
+  --color-background: #f5f3ea;
+
+  --color-surface: #fcfbf6;
+  --color-muted: #5f6b66;
+  --color-border: #d9d7cf;
+  --color-border-strong: #c4c2bb;
+
+  --color-danger: #b3261e;
+
+  --radius-control: 0.625rem;
+
+  --shadow-card: 0 1px 2px rgb(18 38 31 / 6%), 0 8px 24px rgb(18 38 31 / 6%);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    @apply bg-background text-primary antialiased;
+  }
+
+  h1,
+  h2 {
+    @apply leading-[1.2] font-bold tracking-[-0.01em];
+  }
+}
