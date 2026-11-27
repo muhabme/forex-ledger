@@ -8,9 +8,10 @@ dist/
 # Test coverage
 coverage/
 
-# Environment files
+# Environment files (copy .env.example instead)
 .env
 .env.*
+!.env.example
 
 # Logs
 *.log
