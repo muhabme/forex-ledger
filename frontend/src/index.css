@@ -15,6 +15,10 @@
 
   --color-danger: #b3261e;
 
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading:
+    "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+
   --radius-control: 0.625rem;
 
   --shadow-card: 0 1px 2px rgb(18 38 31 / 6%), 0 8px 24px rgb(18 38 31 / 6%);
@@ -28,6 +32,6 @@
 
   h1,
   h2 {
-    @apply leading-[1.2] font-bold tracking-[-0.01em];
+    @apply font-heading leading-[1.2] font-bold tracking-[-0.01em];
   }
 }
