@@ -1,3 +1,4 @@
+import { AddExpenseForm } from "@/components/AddExpenseForm/index.ts";
 import { HealthGate } from "@/components/HealthGate/index.ts";
 import { Logo } from "@/components/Logo/index.ts";
 
@@ -15,7 +16,22 @@ function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-12 md:px-8" />
+      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-12 md:px-8">
+        <section className="max-w-xl" aria-labelledby="page-title">
+          <header className="mb-6">
+            <h1 id="page-title" className="text-[1.75rem] md:text-[2rem]">
+              Add expense
+            </h1>
+            <p className="mt-1.5 text-muted">
+              Record a purchase in the currency you paid in.
+            </p>
+          </header>
+
+          <div className="rounded-control border border-border bg-surface p-5 shadow-card md:p-7">
+            <AddExpenseForm />
+          </div>
+        </section>
+      </main>
     </HealthGate>
   );
 }
