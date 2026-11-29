@@ -71,3 +71,7 @@ npm run format      # Prettier (default settings)
 ```
 
 The back end also has `npm run typecheck`; in the front end, `npm run build` type-checks before bundling.
+
+## Credits
+
+The logo is the [coins icon](https://github.com/phosphor-icons/core/blob/main/raw/regular/coins.svg) by [Phosphor Icons](https://github.com/phosphor-icons/core), MIT licence.
