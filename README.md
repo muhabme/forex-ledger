@@ -15,7 +15,7 @@ cd forexledger
 docker compose up --build
 ```
 
-Open <http://localhost:8080>. The page shows "API ok, database up" once everything is running.
+Open <http://localhost:8080>. The app opens once the API and database are up.
 
 The first build takes a few minutes. Stop with `Ctrl+C`, or run `docker compose down` from another terminal. `docker compose down -v` also deletes the database volume.
 

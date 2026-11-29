@@ -1,4 +1,4 @@
-import { apiClient } from "./api-client.ts";
+import { apiClient } from "../client/api-client.ts";
 
 export interface HealthResponse {
   status: "ok";
