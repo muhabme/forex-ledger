@@ -1,9 +1,10 @@
 import type { ConfigType } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 
+import { appConfig } from "@/config/app.config.js";
+
 import { AppModule } from "./app.module.js";
 import { configureApp } from "./bootstrap.js";
-import { appConfig } from "./config/app.config.js";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

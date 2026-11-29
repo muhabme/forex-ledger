@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 
-import { CurrenciesController } from "./controllers/currencies.controller.js";
-import { CurrenciesService } from "./services/currencies.service.js";
+import { CurrenciesController } from "@/modules/currencies/controllers/currencies.controller.js";
+import { CurrenciesService } from "@/modules/currencies/services/currencies.service.js";
 
 @Module({
   controllers: [CurrenciesController],

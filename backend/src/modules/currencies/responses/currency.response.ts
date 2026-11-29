@@ -1,6 +1,6 @@
 import { Expose } from "class-transformer";
 
-import { BaseResponse } from "../../../lib/responses/base.response.js";
+import { BaseResponse } from "@/lib/responses/base.response.js";
 
 export class CurrencyResponse extends BaseResponse {
   @Expose()

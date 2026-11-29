@@ -4,6 +4,11 @@ import baseConfig from "../jest.config.js";
 export default {
   ...baseConfig,
   testRegex: "\\.e2e-spec\\.ts$",
+  // rootDir is tests/ here, so "@/" points one level up
+  moduleNameMapper: {
+    ...baseConfig.moduleNameMapper,
+    "^@/(.*)\\.js$": "<rootDir>/../src/$1",
+  },
   globalSetup: "<rootDir>/setup/global-setup.ts",
   globalTeardown: "<rootDir>/setup/global-teardown.ts",
 };
