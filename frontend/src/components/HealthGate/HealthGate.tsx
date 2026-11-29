@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
-import { cn } from "../lib/cn.ts";
-import { ApiError } from "../network/client/api-client.ts";
-import { healthQueryOptions } from "../network/queries/health.ts";
-import { Logo } from "./Logo.tsx";
+import { Logo } from "@/components/Logo/index.ts";
+import { cn } from "@/lib/cn.ts";
+import { ApiError } from "@/network/client/api-client.ts";
+import { healthQueryOptions } from "@/network/queries/health.ts";
 
 // Full-screen dark layer used for the connecting, error and fading states.
 const OVERLAY_CLASSES = cn(

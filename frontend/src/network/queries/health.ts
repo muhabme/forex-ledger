@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { fetchHealth } from "../services/health.service.ts";
+import { fetchHealth } from "@/network/services/health.service.ts";
 
 export const healthQueryKeys = {
   all: () => ["health"] as const,
