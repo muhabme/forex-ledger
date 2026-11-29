@@ -48,4 +48,71 @@ describe("API docs", () => {
       "/api/health",
     ]);
   });
+
+  it("documents every endpoint with a tag, a summary and its responses", async () => {
+    const document = await fetchDocument();
+
+    expect(document.paths["/api/health"]?.get).toMatchObject({
+      tags: ["Health"],
+      summary: "Check the API and its database",
+      responses: {
+        200: { content: schemaRef("HealthCheckResponse") },
+        503: { description: "The API is running but cannot reach MongoDB." },
+      },
+    });
+    expect(document.paths["/api/currencies"]?.get).toMatchObject({
+      tags: ["Currencies"],
+      summary: "List the supported currencies",
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: {
+                type: "array",
+                items: { $ref: "#/components/schemas/CurrencyResponse" },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it("describes the properties of each response", async () => {
+    const { components } = await fetchDocument();
+
+    expect(components.schemas.CurrencyResponse).toMatchObject({
+      required: ["code", "name", "decimals"],
+      properties: {
+        code: { type: "string", example: "EUR" },
+        name: { type: "string", example: "Euro" },
+        decimals: { type: "number", example: 2, minimum: 0 },
+      },
+    });
+    expect(components.schemas.HealthCheckResponse).toMatchObject({
+      properties: {
+        status: { enum: ["ok"] },
+        database: { enum: ["up"] },
+      },
+    });
+  });
+
+  interface OpenApiDocument {
+    paths: Record<string, { get?: unknown } | undefined>;
+    components: { schemas: Record<string, unknown> };
+  }
+
+  async function fetchDocument(): Promise<OpenApiDocument> {
+    const response = await request(app.getHttpServer()).get("/api/docs-json");
+
+    return response.body as OpenApiDocument;
+  }
+
+  function schemaRef(name: string) {
+    return {
+      "application/json": {
+        schema: { $ref: `#/components/schemas/${name}` },
+      },
+    };
+  }
 });

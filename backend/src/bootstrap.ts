@@ -7,7 +7,12 @@ export const API_PREFIX = "api";
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
 
-  const config = new DocumentBuilder().setTitle("ForexLedger API").build();
+  const config = new DocumentBuilder()
+    .setTitle("ForexLedger API")
+    .setDescription(
+      "A single-user ledger for expenses and subscriptions in any currency. Amounts are integers in the currency's minor units, so EUR 12.50 is 1250.",
+    )
+    .build();
 
   SwaggerModule.setup(`${API_PREFIX}/docs`, app, () =>
     SwaggerModule.createDocument(app, config),
