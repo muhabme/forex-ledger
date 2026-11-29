@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
-import { ApiError } from "../api/client/api-client.ts";
-import { healthQueryOptions } from "../api/queries/health.ts";
-import { cn } from "../lib/cn.ts";
-import { Logo } from "./Logo.tsx";
+import { ApiError } from "@/api/client/api-client.ts";
+import { healthQueryOptions } from "@/api/queries/health.ts";
+import { Logo } from "@/components/Logo/index.ts";
+import { cn } from "@/lib/cn.ts";
 
 const OVERLAY_CLASSES =
   "fixed inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-primary p-6 text-center text-background";

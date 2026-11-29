@@ -1,5 +1,5 @@
-import { HealthGate } from "./components/HealthGate.tsx";
-import { Logo } from "./components/Logo.tsx";
+import { HealthGate } from "@/components/HealthGate/index.ts";
+import { Logo } from "@/components/Logo/index.ts";
 
 function App() {
   return (
