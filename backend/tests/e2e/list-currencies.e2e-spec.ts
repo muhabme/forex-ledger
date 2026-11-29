@@ -4,8 +4,8 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import type { App } from "supertest/types.js";
 
-import { AppModule } from "../../src/app.module.js";
-import { configureApp } from "../../src/bootstrap.js";
+import { AppModule } from "@/app.module.js";
+import { configureApp } from "@/bootstrap.js";
 
 interface CurrencyItem {
   code: string;

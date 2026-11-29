@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
-import { CURRENCIES } from "../data/currencies.generated.js";
-import type { Currency } from "../data/currency.js";
+import { CURRENCIES } from "@/modules/currencies/data/currencies.generated.js";
+import type { Currency } from "@/modules/currencies/data/currency.js";
 
 @Injectable()
 export class CurrenciesService {

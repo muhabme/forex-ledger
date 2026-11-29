@@ -3,7 +3,7 @@ import { InjectConnection } from "@nestjs/mongoose";
 import type { Connection } from "mongoose";
 import mongoose from "mongoose";
 
-import type { HealthCheckResponse } from "../responses/health-check.response.js";
+import type { HealthCheckResponse } from "@/modules/health-check/responses/health-check.response.js";
 
 @Controller("health")
 export class HealthCheckController {
