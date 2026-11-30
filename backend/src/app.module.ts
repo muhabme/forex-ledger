@@ -6,6 +6,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { appConfig } from "@/config/app.config.js";
 import { databaseConfig } from "@/config/database.config.js";
 import { validateEnv } from "@/config/env.validation.js";
+import { CategoriesModule } from "@/modules/categories/categories.module.js";
 import { CurrenciesModule } from "@/modules/currencies/currencies.module.js";
 import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { HealthCheckModule } from "@/modules/health-check/health-check.module.js";
@@ -24,6 +25,7 @@ import { HealthCheckModule } from "@/modules/health-check/health-check.module.js
       }),
     }),
     HealthCheckModule,
+    CategoriesModule,
     CurrenciesModule,
     ExpensesModule,
   ],
