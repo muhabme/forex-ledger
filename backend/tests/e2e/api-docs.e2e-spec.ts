@@ -44,6 +44,7 @@ describe("API docs", () => {
 
     expect(document.info.title).toBe("ForexLedger API");
     expect(Object.keys(document.paths).sort()).toEqual([
+      "/api/categories",
       "/api/currencies",
       "/api/expenses",
       "/api/health",
@@ -71,6 +72,22 @@ describe("API docs", () => {
               schema: {
                 type: "array",
                 items: { $ref: "#/components/schemas/CurrencyResponse" },
+              },
+            },
+          },
+        },
+      },
+    });
+    expect(document.paths["/api/categories"]?.get).toMatchObject({
+      tags: ["Categories"],
+      summary: "List the categories",
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: {
+                type: "array",
+                items: { $ref: "#/components/schemas/CategoryResponse" },
               },
             },
           },

@@ -1,0 +1,20 @@
+import { Module } from "@nestjs/common";
+import { MongooseModule } from "@nestjs/mongoose";
+
+import { CategoriesController } from "@/modules/categories/controllers/categories.controller.js";
+import {
+  Category,
+  CategorySchema,
+} from "@/modules/categories/schemas/category.schema.js";
+import { CategoriesService } from "@/modules/categories/services/categories.service.js";
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Category.name, schema: CategorySchema },
+    ]),
+  ],
+  controllers: [CategoriesController],
+  providers: [CategoriesService],
+})
+export class CategoriesModule {}
