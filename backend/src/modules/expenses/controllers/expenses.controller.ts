@@ -6,6 +6,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
+import { ErrorResponse } from "@/lib/responses/error.response.js";
 import { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import { ExpenseResponse } from "@/modules/expenses/responses/expense.response.js";
 import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
@@ -27,7 +28,8 @@ export class ExpensesController {
   })
   @ApiBadRequestResponse({
     description:
-      "The body failed validation; the message lists every invalid property.",
+      "The body failed validation; `errors` lists every invalid property.",
+    type: ErrorResponse,
   })
   async create(
     @Body() request: CreateExpenseRequest,

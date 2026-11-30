@@ -9,6 +9,7 @@ import {
 import type { Connection } from "mongoose";
 import mongoose from "mongoose";
 
+import { ErrorResponse } from "@/lib/responses/error.response.js";
 import { HealthCheckResponse } from "@/modules/health-check/responses/health-check.response.js";
 
 @ApiTags("Health")
@@ -28,14 +29,11 @@ export class HealthCheckController {
   })
   @ApiServiceUnavailableResponse({
     description: "The API is running but cannot reach MongoDB.",
-    schema: { example: { status: "error", database: "down" } },
+    type: ErrorResponse,
   })
   check(): HealthCheckResponse {
     if (this.connection.readyState !== mongoose.ConnectionStates.connected) {
-      throw new ServiceUnavailableException({
-        status: "error",
-        database: "down",
-      });
+      throw new ServiceUnavailableException("The database is unavailable.");
     }
 
     return HealthCheckResponse.from({ status: "ok", database: "up" });

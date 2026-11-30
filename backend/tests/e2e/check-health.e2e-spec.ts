@@ -40,7 +40,12 @@ describe("GET /api/health", () => {
       .get("/api/health")
       .expect(503);
 
-    expect(response.body).toEqual({ status: "error", database: "down" });
+    expect(response.body).toEqual({
+      status: 503,
+      exception: "SERVICE_UNAVAILABLE_EXCEPTION",
+      message: "The database is unavailable.",
+      errors: null,
+    });
   });
 
   it("is only served under the /api prefix", async () => {

@@ -58,7 +58,7 @@ describe("API docs", () => {
       summary: "Check the API and its database",
       responses: {
         200: { content: schemaRef("HealthCheckResponse") },
-        503: { description: "The API is running but cannot reach MongoDB." },
+        503: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/currencies"]?.get).toMatchObject({
@@ -83,7 +83,7 @@ describe("API docs", () => {
       requestBody: { content: schemaRef("CreateExpenseRequest") },
       responses: {
         201: { content: schemaRef("ExpenseResponse") },
-        400: { description: expect.any(String) },
+        400: { content: schemaRef("ErrorResponse") },
       },
     });
   });

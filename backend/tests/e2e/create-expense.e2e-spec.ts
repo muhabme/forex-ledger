@@ -106,6 +106,29 @@ describe("POST /api/expenses", () => {
     ).not.toHaveProperty("isAdmin");
   });
 
+  it("responds 400 with every invalid property and its failed rules", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/expenses")
+      .send({ ...VALID_EXPENSE, amount: 12.5, currency: "XYZ" })
+      .expect(400);
+
+    expect(response.body).toEqual({
+      status: 400,
+      exception: "VALIDATION_EXCEPTION",
+      message: "The given data was invalid.",
+      errors: [
+        {
+          property: "amount",
+          constraints: { isInt: "amount must be an integer number" },
+        },
+        {
+          property: "currency",
+          constraints: { isIn: "currency must be a supported currency" },
+        },
+      ],
+    });
+  });
+
   it.each([
     ["amount is missing", { amount: undefined }, "amount"],
     ["amount has decimals", { amount: 12.5 }, "amount"],
@@ -131,9 +154,9 @@ describe("POST /api/expenses", () => {
       .post("/api/expenses")
       .send({ ...VALID_EXPENSE, ...override })
       .expect(400);
-    const { message } = response.body as { message: string[] };
+    const { errors } = response.body as { errors: { property: string }[] };
 
-    expect(message.some((text) => text.startsWith(property))).toBe(true);
+    expect(errors.map((error) => error.property)).toEqual([property]);
     expect(await connection.collection("expenses").countDocuments()).toBe(0);
   });
 });
