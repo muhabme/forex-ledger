@@ -6,6 +6,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
+import { ErrorResponse } from "@/lib/responses/error.response.js";
 import { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import { ExpenseResponse } from "@/modules/expenses/responses/expense.response.js";
 import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
@@ -18,7 +19,7 @@ export class ExpensesController {
   @Post()
   @ApiOperation({ summary: "Record an expense" })
   @ApiCreatedResponse({ type: ExpenseResponse })
-  @ApiBadRequestResponse({ description: "Invalid body" })
+  @ApiBadRequestResponse({ description: "Invalid body", type: ErrorResponse })
   async create(
     @Body() request: CreateExpenseRequest,
   ): Promise<ExpenseResponse> {

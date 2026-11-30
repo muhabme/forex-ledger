@@ -2,14 +2,22 @@ import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
+import { ExceptionFilter } from "@/lib/exceptions/exception.filter.js";
+import { ValidationException } from "@/lib/exceptions/validation.exception.js";
+
 const API_PREFIX = "api";
 
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(
     // whitelist drops properties the request class doesn't declare
-    new ValidationPipe({ transform: true, whitelist: true }),
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      exceptionFactory: (errors) => new ValidationException(errors),
+    }),
   );
+  app.useGlobalFilters(new ExceptionFilter());
 
   const config = new DocumentBuilder()
     .setTitle("ForexLedger API")
