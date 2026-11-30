@@ -1,4 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
+import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
 export const API_PREFIX = "api";
@@ -6,6 +7,10 @@ export const API_PREFIX = "api";
 // Shared by main.ts and the e2e tests, so both run the same setup
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
+  app.useGlobalPipes(
+    // whitelist drops properties the request class doesn't declare
+    new ValidationPipe({ transform: true, whitelist: true }),
+  );
 
   const config = new DocumentBuilder()
     .setTitle("ForexLedger API")

@@ -45,6 +45,7 @@ describe("API docs", () => {
     expect(document.info.title).toBe("ForexLedger API");
     expect(Object.keys(document.paths).sort()).toEqual([
       "/api/currencies",
+      "/api/expenses",
       "/api/health",
     ]);
   });
@@ -76,6 +77,29 @@ describe("API docs", () => {
         },
       },
     });
+    expect(document.paths["/api/expenses"]?.post).toMatchObject({
+      tags: ["Expenses"],
+      summary: "Record an expense",
+      requestBody: { content: schemaRef("CreateExpenseRequest") },
+      responses: {
+        201: { content: schemaRef("ExpenseResponse") },
+        400: { description: expect.any(String) },
+      },
+    });
+  });
+
+  it("describes the request body of each endpoint that takes one", async () => {
+    const { components } = await fetchDocument();
+
+    expect(components.schemas.CreateExpenseRequest).toMatchObject({
+      required: ["amount", "currency", "date"],
+      properties: {
+        amount: { type: "number", minimum: 1, example: 1250 },
+        currency: { type: "string", example: "EUR" },
+        date: { type: "string", format: "date", example: "2026-11-20" },
+        description: { type: "string", maxLength: 200 },
+      },
+    });
   });
 
   it("describes the properties of each response", async () => {
@@ -89,6 +113,15 @@ describe("API docs", () => {
         decimals: { type: "number", example: 2, minimum: 0 },
       },
     });
+    expect(components.schemas.ExpenseResponse).toMatchObject({
+      properties: {
+        id: { type: "string" },
+        amount: { type: "number", example: 1250 },
+        currency: { type: "string", example: "EUR" },
+        date: { type: "string", format: "date" },
+        description: { type: "string", nullable: true },
+      },
+    });
     expect(components.schemas.HealthCheckResponse).toMatchObject({
       properties: {
         status: { enum: ["ok"] },
@@ -98,7 +131,7 @@ describe("API docs", () => {
   });
 
   interface OpenApiDocument {
-    paths: Record<string, { get?: unknown } | undefined>;
+    paths: Record<string, { get?: unknown; post?: unknown } | undefined>;
     components: { schemas: Record<string, unknown> };
   }
 
