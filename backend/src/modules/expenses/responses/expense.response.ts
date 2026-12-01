@@ -1,6 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Expose, Transform } from "class-transformer";
 
+import { fromUtcDay } from "@/lib/helpers/utc-day.js";
 import { BaseResponse } from "@/lib/responses/base.response.js";
 
 export class ExpenseResponse extends BaseResponse {
@@ -25,7 +26,7 @@ export class ExpenseResponse extends BaseResponse {
     format: "date",
   })
   @Expose()
-  @Transform(({ value }: { value: Date }) => value.toISOString().slice(0, 10))
+  @Transform(({ value }: { value: Date }) => fromUtcDay(value))
   date!: string;
 
   @ApiProperty({ example: "6b0c8140ca3fb4a1e3608ba2" })
@@ -63,6 +64,6 @@ export class ExpenseResponse extends BaseResponse {
     format: "date",
   })
   @Expose()
-  @Transform(({ value }: { value: Date }) => value.toISOString().slice(0, 10))
+  @Transform(({ value }: { value: Date }) => fromUtcDay(value))
   rateDate!: string;
 }
