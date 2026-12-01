@@ -96,6 +96,7 @@ describe("POST /api/expenses", () => {
       homeAmount: 66404,
       rate: "53.1234",
       rateDate: "2026-11-20",
+      provisional: false,
     });
     expect(fetchRate).toHaveBeenCalledWith("EUR", "EGP", "2026-11-20");
   });
@@ -251,6 +252,55 @@ describe("POST /api/expenses", () => {
         date: new Date("2026-11-22T00:00:00.000Z"),
         rate: "53.1234",
         rateDate: new Date("2026-11-20T00:00:00.000Z"),
+      });
+    });
+
+    describe("when Frankfurter cannot be reached", () => {
+      const unreachable = () =>
+        fetchRate.mockRejectedValue(
+          new ServiceUnavailableException(
+            "Exchange rates are unavailable right now. Try again later.",
+          ),
+        );
+
+      it("uses the last saved rate and marks the expense provisional", async () => {
+        fetchRate.mockResolvedValueOnce({ rate: "52.9", date: "2026-11-17" });
+        await post("2026-11-17");
+        fetchRate.mockResolvedValueOnce({ rate: "53.0", date: "2026-11-18" });
+        await post("2026-11-18");
+        unreachable();
+
+        const response = await request(app.getHttpServer())
+          .post("/api/expenses")
+          .send({ ...VALID_EXPENSE, categoryId: groceries, date: "2026-11-20" })
+          .expect(201);
+
+        expect(response.body).toMatchObject({
+          date: "2026-11-20",
+          // 12.50 EUR × 53.0 = 662.50 EGP
+          homeAmount: 66250,
+          rate: "53.0",
+          rateDate: "2026-11-18",
+          provisional: true,
+        });
+      });
+
+      it("does not save the fallback as the rate of the new day", async () => {
+        await post("2026-11-18");
+        unreachable();
+        await post("2026-11-20");
+
+        expect(await connection.collection("rates").countDocuments()).toBe(1);
+      });
+
+      it("ignores saved rates from later days", async () => {
+        await post("2026-11-25");
+        unreachable();
+
+        await request(app.getHttpServer())
+          .post("/api/expenses")
+          .send({ ...VALID_EXPENSE, categoryId: groceries, date: "2026-11-20" })
+          .expect(503);
       });
     });
 

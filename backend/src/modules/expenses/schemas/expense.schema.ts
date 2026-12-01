@@ -43,6 +43,10 @@ export class Expense {
   /** The day `rate` is from: the expense's date, or an earlier one for weekends and holidays. */
   @Prop({ type: Date, required: true })
   rateDate!: Date;
+
+  /** True when Frankfurter was unreachable and an earlier saved rate stands in until it answers. */
+  @Prop({ type: Boolean, required: true, default: false })
+  provisional!: boolean;
 }
 
 export type ExpenseDocument = HydratedDocument<Expense>;
