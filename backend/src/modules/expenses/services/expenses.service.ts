@@ -50,7 +50,11 @@ export class ExpensesService {
       throw new ConflictException("Choose a home currency first.");
     }
 
-    const { rate, date: rateDate } = await this.ratesService.getRate(
+    const {
+      rate,
+      date: rateDate,
+      isProvisional,
+    } = await this.ratesService.getRate(
       request.currency,
       homeCurrency,
       request.date,
@@ -71,6 +75,7 @@ export class ExpensesService {
       ),
       rate,
       rateDate: toUtcDay(rateDate),
+      provisional: isProvisional,
     });
   }
 }

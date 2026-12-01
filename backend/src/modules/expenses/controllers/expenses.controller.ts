@@ -32,7 +32,7 @@ export class ExpensesController {
     type: ErrorResponse,
   })
   @ApiServiceUnavailableResponse({
-    description: "Frankfurter is down",
+    description: "Frankfurter is down and no earlier rate is saved",
     type: ErrorResponse,
   })
   async create(

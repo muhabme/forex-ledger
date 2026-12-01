@@ -1,12 +1,17 @@
 import type { OnApplicationBootstrap } from "@nestjs/common";
-import { Injectable } from "@nestjs/common";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 
 import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
-import type { FetchedRate } from "@/modules/rates/clients/frankfurter.client.js";
 import { FrankfurterClient } from "@/modules/rates/clients/frankfurter.client.js";
 import { Rate } from "@/modules/rates/schemas/rate.schema.js";
+
+export interface ExchangeRate {
+  rate: string;
+  date: string;
+  isProvisional: boolean;
+}
 
 @Injectable()
 export class RatesService implements OnApplicationBootstrap {
@@ -20,10 +25,10 @@ export class RatesService implements OnApplicationBootstrap {
     await this.rateModel.init();
   }
 
-  // Saved rate first, Frankfurter only for ones not saved yet
-  async getRate(from: string, to: string, date: string): Promise<FetchedRate> {
+  // Saved rate, then Frankfurter, then the last saved rate as a provisional one
+  async getRate(from: string, to: string, date: string): Promise<ExchangeRate> {
     if (from === to) {
-      return { rate: "1", date };
+      return { rate: "1", date, isProvisional: false };
     }
 
     const saved = await this.rateModel.findOne({
@@ -33,10 +38,24 @@ export class RatesService implements OnApplicationBootstrap {
     });
 
     if (saved !== null) {
-      return { rate: saved.rate, date: fromUtcDay(saved.rateDate) };
+      return {
+        rate: saved.rate,
+        date: fromUtcDay(saved.rateDate),
+        isProvisional: false,
+      };
     }
 
-    const fetched = await this.frankfurterClient.fetchRate(from, to, date);
+    let fetched;
+
+    try {
+      fetched = await this.frankfurterClient.fetchRate(from, to, date);
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) {
+        return this.lastSavedRate(from, to, date, error);
+      }
+
+      throw error;
+    }
 
     // Today's rate can still change later today, past days are final
     const isFinal = date < fromUtcDay(new Date());
@@ -55,6 +74,27 @@ export class RatesService implements OnApplicationBootstrap {
       );
     }
 
-    return fetched;
+    return { ...fetched, isProvisional: false };
+  }
+
+  private async lastSavedRate(
+    from: string,
+    to: string,
+    date: string,
+    unavailable: ServiceUnavailableException,
+  ): Promise<ExchangeRate> {
+    const last = await this.rateModel
+      .findOne({ base: from, quote: to, date: { $lte: toUtcDay(date) } })
+      .sort({ date: -1 });
+
+    if (last === null) {
+      throw unavailable;
+    }
+
+    return {
+      rate: last.rate,
+      date: fromUtcDay(last.rateDate),
+      isProvisional: true,
+    };
   }
 }

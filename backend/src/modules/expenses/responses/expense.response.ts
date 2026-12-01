@@ -66,4 +66,11 @@ export class ExpenseResponse extends BaseResponse {
   @Expose()
   @Transform(({ value }: { value: Date }) => fromUtcDay(value))
   rateDate!: string;
+
+  @ApiProperty({
+    description: "An earlier rate was used because Frankfurter was down.",
+    example: false,
+  })
+  @Expose()
+  provisional!: boolean;
 }

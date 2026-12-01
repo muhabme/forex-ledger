@@ -39,6 +39,10 @@ export class Expense {
   // Can be earlier than date, for weekends and holidays
   @Prop({ type: Date, required: true })
   rateDate!: Date;
+
+  // Fallback rate, Frankfurter was down
+  @Prop({ type: Boolean, required: true, default: false })
+  provisional!: boolean;
 }
 
 export type ExpenseDocument = HydratedDocument<Expense>;
