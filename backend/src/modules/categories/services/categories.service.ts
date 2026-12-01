@@ -32,6 +32,10 @@ export class CategoriesService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    // Mongoose builds indexes in the background. wait for the unique name index
+    // so no request can save a duplicate before it exists.
+    await this.categoryModel.init();
+
     const categories = await this.categoryModel.countDocuments();
     const hasCategories = categories > 0;
 
