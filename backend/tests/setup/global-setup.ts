@@ -4,9 +4,9 @@ declare global {
   var mongoServer: MongoMemoryServer | undefined;
 }
 
-// Runs once before all e2e tests. MONGODB_URI must be set before AppModule is
-// imported, because ConfigModule validates the environment at import time.
+// Runs once before all e2e tests: one in-memory MongoDB server for every test
+// file. Each file then picks its own database on it (see isolate-database.ts).
 export default async function globalSetup(): Promise<void> {
   globalThis.mongoServer = await MongoMemoryServer.create();
-  process.env.MONGODB_URI = globalThis.mongoServer.getUri("forexledger-test");
+  process.env.MONGODB_SERVER_URI = globalThis.mongoServer.getUri();
 }
