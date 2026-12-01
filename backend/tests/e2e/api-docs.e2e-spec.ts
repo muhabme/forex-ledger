@@ -109,11 +109,12 @@ describe("API docs", () => {
     const { components } = await fetchDocument();
 
     expect(components.schemas.CreateExpenseRequest).toMatchObject({
-      required: ["amount", "currency", "date"],
+      required: ["amount", "currency", "date", "categoryId"],
       properties: {
         amount: { type: "number", minimum: 1, example: 1250 },
         currency: { type: "string", example: "EUR" },
         date: { type: "string", format: "date", example: "2026-11-20" },
+        categoryId: { type: "string" },
         description: { type: "string", maxLength: 200 },
       },
     });
@@ -136,6 +137,7 @@ describe("API docs", () => {
         amount: { type: "number", example: 1250 },
         currency: { type: "string", example: "EUR" },
         date: { type: "string", format: "date" },
+        categoryId: { type: "string" },
         description: { type: "string", nullable: true },
       },
     });

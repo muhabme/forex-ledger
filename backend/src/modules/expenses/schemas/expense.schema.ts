@@ -1,5 +1,8 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import type { HydratedDocument } from "mongoose";
+import type { HydratedDocument, Types } from "mongoose";
+import mongoose from "mongoose";
+
+import { Category } from "@/modules/categories/schemas/category.schema.js";
 
 @Schema({ timestamps: true })
 export class Expense {
@@ -14,6 +17,13 @@ export class Expense {
   /** The calendar day of the expense, stored as midnight UTC. */
   @Prop({ type: Date, required: true })
   date!: Date;
+
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: Category.name,
+    required: true,
+  })
+  category!: Types.ObjectId;
 
   @Prop({ type: String })
   description?: string;

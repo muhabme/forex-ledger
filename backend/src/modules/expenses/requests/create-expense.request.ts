@@ -10,7 +10,9 @@ import {
   MaxLength,
 } from "class-validator";
 
+import { Exists } from "@/lib/rules/exists.rule.js";
 import { IsNotFutureDate } from "@/lib/rules/is-not-future-date.rule.js";
+import { Category } from "@/modules/categories/schemas/category.schema.js";
 import { CURRENCIES } from "@/modules/currencies/data/currencies.generated.js";
 
 const CURRENCY_CODES = CURRENCIES.map(({ code }) => code);
@@ -43,6 +45,13 @@ export class CreateExpenseRequest {
   @IsISO8601({ strict: true }, { message: "date must be a real day" })
   @IsNotFutureDate()
   date!: string;
+
+  @ApiProperty({
+    description: "The id of a category from GET /api/categories.",
+    example: "6745a1c2e4b0a1b2c3d4e5f6",
+  })
+  @Exists(Category.name)
+  categoryId!: string;
 
   @ApiPropertyOptional({ example: "Lunch", maxLength: 200 })
   @IsOptional()

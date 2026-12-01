@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
+import mongoose from "mongoose";
 
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
@@ -18,6 +19,7 @@ export class ExpensesService {
       currency: request.currency,
       // Midnight UTC keeps the calendar day the same in every time zone.
       date: new Date(`${request.date}T00:00:00.000Z`),
+      category: new mongoose.Types.ObjectId(request.categoryId),
       description: request.description,
     });
   }

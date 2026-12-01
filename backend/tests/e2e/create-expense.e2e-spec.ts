@@ -10,6 +10,7 @@ import type { INestApplication } from "@nestjs/common";
 import { getConnectionToken } from "@nestjs/mongoose";
 import { Test } from "@nestjs/testing";
 import type { Connection } from "mongoose";
+import { Types } from "mongoose";
 import request from "supertest";
 import type { App } from "supertest/types.js";
 
@@ -19,6 +20,7 @@ import { configureApp } from "@/bootstrap.js";
 describe("POST /api/expenses", () => {
   let app: INestApplication<App>;
   let connection: Connection;
+  let groceries: string;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -29,6 +31,12 @@ describe("POST /api/expenses", () => {
     configureApp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
+
+    const category = await connection
+      .collection("categories")
+      .findOne({ name: "Groceries" });
+
+    groceries = String(category?._id);
   });
 
   afterEach(async () => {
@@ -46,6 +54,7 @@ describe("POST /api/expenses", () => {
         amount: 1250,
         currency: "EUR",
         date: "2026-11-20",
+        categoryId: groceries,
         description: "Lunch",
       })
       .expect(201);
@@ -55,6 +64,7 @@ describe("POST /api/expenses", () => {
       amount: 1250,
       currency: "EUR",
       date: "2026-11-20",
+      categoryId: groceries,
       description: "Lunch",
     });
   });
@@ -62,7 +72,12 @@ describe("POST /api/expenses", () => {
   it("saves the expense to the database", async () => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ amount: 980, currency: "JPY", date: "2026-11-21" })
+      .send({
+        amount: 980,
+        currency: "JPY",
+        date: "2026-11-21",
+        categoryId: groceries,
+      })
       .expect(201);
     const { id } = response.body as { id: string };
 
@@ -73,13 +88,19 @@ describe("POST /api/expenses", () => {
       amount: 980,
       currency: "JPY",
       date: new Date("2026-11-21T00:00:00.000Z"),
+      category: new Types.ObjectId(groceries),
     });
   });
 
   it("returns a null description when none is given", async () => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ amount: 500, currency: "KWD", date: "2026-11-22" })
+      .send({
+        amount: 500,
+        currency: "KWD",
+        date: "2026-11-22",
+        categoryId: groceries,
+      })
       .expect(201);
 
     expect(response.body).toMatchObject({ description: null });
@@ -90,14 +111,14 @@ describe("POST /api/expenses", () => {
 
     await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ ...VALID_EXPENSE, date: today })
+      .send({ ...VALID_EXPENSE, categoryId: groceries, date: today })
       .expect(201);
   });
 
   it("drops properties the request does not declare", async () => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ ...VALID_EXPENSE, isAdmin: true })
+      .send({ ...VALID_EXPENSE, categoryId: groceries, isAdmin: true })
       .expect(201);
 
     expect(response.body).not.toHaveProperty("isAdmin");
@@ -109,7 +130,12 @@ describe("POST /api/expenses", () => {
   it("responds 400 with every invalid property and its failed rules", async () => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ ...VALID_EXPENSE, amount: 12.5, currency: "XYZ" })
+      .send({
+        ...VALID_EXPENSE,
+        categoryId: groceries,
+        amount: 12.5,
+        currency: "XYZ",
+      })
       .expect(400);
 
     expect(response.body).toEqual({
@@ -143,6 +169,13 @@ describe("POST /api/expenses", () => {
     ["date includes a time", { date: "2026-11-20T10:00:00Z" }, "date"],
     ["date is not a real day", { date: "2026-02-30" }, "date"],
     ["date is in the future", { date: tomorrow() }, "date"],
+    ["categoryId is missing", { categoryId: undefined }, "categoryId"],
+    ["categoryId is not an id", { categoryId: "groceries" }, "categoryId"],
+    [
+      "categoryId belongs to no category",
+      { categoryId: "6745a1c2e4b0a1b2c3d4e5f6" },
+      "categoryId",
+    ],
     ["description is not a string", { description: 42 }, "description"],
     [
       "description is longer than 200 characters",
@@ -152,7 +185,7 @@ describe("POST /api/expenses", () => {
   ])("responds 400 when %s", async (_case, override, property) => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
-      .send({ ...VALID_EXPENSE, ...override })
+      .send({ ...VALID_EXPENSE, categoryId: groceries, ...override })
       .expect(400);
     const { errors } = response.body as { errors: { property: string }[] };
 

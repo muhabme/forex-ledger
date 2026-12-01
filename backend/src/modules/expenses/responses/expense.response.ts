@@ -28,6 +28,11 @@ export class ExpenseResponse extends BaseResponse {
   @Transform(({ value }: { value: Date }) => value.toISOString().slice(0, 10))
   date!: string;
 
+  @ApiProperty({ example: "6745a1c2e4b0a1b2c3d4e5f6" })
+  @Expose()
+  @Transform(({ obj }: { obj: { category: unknown } }) => String(obj.category))
+  categoryId!: string;
+
   @ApiProperty({ type: String, nullable: true, example: "Lunch" })
   @Expose()
   @Transform(({ value }: { value: string | undefined }) => value ?? null)
