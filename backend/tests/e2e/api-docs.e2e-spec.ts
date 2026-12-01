@@ -45,6 +45,7 @@ describe("API docs", () => {
     expect(document.info.title).toBe("ForexLedger API");
     expect(Object.keys(document.paths).sort()).toEqual([
       "/api/categories",
+      "/api/categories/{id}",
       "/api/currencies",
       "/api/expenses",
       "/api/health",
@@ -92,6 +93,41 @@ describe("API docs", () => {
             },
           },
         },
+      },
+    });
+    expect(document.paths["/api/categories"]?.post).toMatchObject({
+      tags: ["Categories"],
+      summary: "Add a category",
+      requestBody: { content: schemaRef("CreateCategoryRequest") },
+      responses: {
+        201: { content: schemaRef("CategoryResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+        409: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/categories/{id}"]?.patch).toMatchObject({
+      tags: ["Categories"],
+      summary: "Rename a category",
+      requestBody: { content: schemaRef("UpdateCategoryRequest") },
+      responses: {
+        200: { content: schemaRef("CategoryResponse") },
+        404: { content: schemaRef("ErrorResponse") },
+        409: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/categories/{id}"]?.delete).toMatchObject({
+      tags: ["Categories"],
+      summary: "Delete a category",
+      parameters: expect.arrayContaining([
+        expect.objectContaining({
+          name: "moveTo",
+          in: "query",
+          required: false,
+        }),
+      ]),
+      responses: {
+        204: { description: "The category was deleted." },
+        409: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({
@@ -150,7 +186,11 @@ describe("API docs", () => {
   });
 
   interface OpenApiDocument {
-    paths: Record<string, { get?: unknown; post?: unknown } | undefined>;
+    paths: Record<
+      string,
+      | { get?: unknown; post?: unknown; patch?: unknown; delete?: unknown }
+      | undefined
+    >;
     components: { schemas: Record<string, unknown> };
   }
 
