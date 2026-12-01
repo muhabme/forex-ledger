@@ -32,6 +32,9 @@ export class CategoriesService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    // Indexes build in the background, wait for the unique name index
+    await this.categoryModel.init();
+
     const categories = await this.categoryModel.countDocuments();
     const hasCategories = categories > 0;
 
