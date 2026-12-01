@@ -4,8 +4,8 @@ declare global {
   var mongoServer: MongoMemoryServer | undefined;
 }
 
-// One in-memory MongoDB shared by all e2e files
+// One in-memory MongoDB for every e2e file, see isolate-database.ts
 export default async function globalSetup(): Promise<void> {
   globalThis.mongoServer = await MongoMemoryServer.create();
-  process.env.MONGODB_URI = globalThis.mongoServer.getUri("forexledger-test");
+  process.env.MONGODB_SERVER_URI = globalThis.mongoServer.getUri();
 }
