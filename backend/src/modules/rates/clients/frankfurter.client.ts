@@ -1,0 +1,78 @@
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+
+const FRANKFURTER_URL = "https://api.frankfurter.dev/v2";
+const TIMEOUT_MS = 10_000;
+const NO_RATE_STATUS = 404;
+
+export interface FetchedRate {
+  rate: string;
+  date: string;
+}
+
+@Injectable()
+export class FrankfurterClient {
+  async fetchRate(
+    base: string,
+    quote: string,
+    date: string,
+  ): Promise<FetchedRate> {
+    const url = `${FRANKFURTER_URL}/rate/${base}/${quote}?date=${date}`;
+    let response: Response;
+
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      throw unavailable();
+    }
+
+    if (response.status === NO_RATE_STATUS) {
+      throw new UnprocessableEntityException(
+        `No exchange rate from ${base} to ${quote} exists for ${date}.`,
+      );
+    }
+
+    if (!response.ok) {
+      throw unavailable();
+    }
+
+    // null when the body isn't JSON
+    const body = (await response.json().catch(() => null)) as {
+      rate?: unknown;
+      date?: unknown;
+    } | null;
+
+    if (
+      typeof body?.rate !== "number" ||
+      body.rate <= 0 ||
+      typeof body.date !== "string"
+    ) {
+      throw unavailable();
+    }
+
+    return { rate: toDecimalString(body.rate), date: body.date };
+  }
+}
+
+function unavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException(
+    "Exchange rates are unavailable right now. Try again later.",
+  );
+}
+
+// Small numbers print as "7.3e-7" but the money module needs "0.00000073"
+function toDecimalString(value: number): string {
+  const text = String(value);
+  const match = /^(\d)(?:\.(\d+))?e-(\d+)$/.exec(text);
+
+  if (match === null) {
+    return text;
+  }
+
+  const [, whole = "", fraction = "", exponent = ""] = match;
+
+  return `0.${"0".repeat(Number(exponent) - 1)}${whole}${fraction}`;
+}

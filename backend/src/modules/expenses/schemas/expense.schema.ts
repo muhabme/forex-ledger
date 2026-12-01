@@ -25,6 +25,20 @@ export class Expense {
 
   @Prop({ type: String })
   description?: string;
+
+  @Prop({ type: String, required: true })
+  homeCurrency!: string;
+
+  @Prop({ type: Number, required: true })
+  homeAmount!: number;
+
+  // Home currency units per one unit of currency
+  @Prop({ type: String, required: true })
+  rate!: string;
+
+  // Can be earlier than date, for weekends and holidays
+  @Prop({ type: Date, required: true })
+  rateDate!: Date;
 }
 
 export type ExpenseDocument = HydratedDocument<Expense>;

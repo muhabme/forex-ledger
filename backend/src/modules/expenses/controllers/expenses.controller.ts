@@ -1,9 +1,12 @@
 import { Body, Controller, Post } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 
 import { ErrorResponse } from "@/lib/responses/error.response.js";
@@ -20,6 +23,18 @@ export class ExpensesController {
   @ApiOperation({ summary: "Record an expense" })
   @ApiCreatedResponse({ type: ExpenseResponse })
   @ApiBadRequestResponse({ description: "Invalid body", type: ErrorResponse })
+  @ApiConflictResponse({
+    description: "No home currency set yet",
+    type: ErrorResponse,
+  })
+  @ApiUnprocessableEntityResponse({
+    description: "No rate for that day, or the amount is too large",
+    type: ErrorResponse,
+  })
+  @ApiServiceUnavailableResponse({
+    description: "Frankfurter is down",
+    type: ErrorResponse,
+  })
   async create(
     @Body() request: CreateExpenseRequest,
   ): Promise<ExpenseResponse> {

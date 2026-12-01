@@ -37,4 +37,32 @@ export class ExpenseResponse extends BaseResponse {
   @Expose()
   @Transform(({ value }: { value: string | undefined }) => value ?? null)
   description!: string | null;
+
+  @ApiProperty({ description: "The ledger's home currency.", example: "EGP" })
+  @Expose()
+  homeCurrency!: string;
+
+  @ApiProperty({
+    description:
+      "The amount converted to the home currency, in its minor units.",
+    example: 66404,
+  })
+  @Expose()
+  homeAmount!: number;
+
+  @ApiProperty({
+    description: "Home currency units per one unit of `currency`, as a string.",
+    example: "53.1234",
+  })
+  @Expose()
+  rate!: string;
+
+  @ApiProperty({
+    description: "YYYY-MM-DD, earlier than date on weekends and holidays.",
+    example: "2026-11-20",
+    format: "date",
+  })
+  @Expose()
+  @Transform(({ value }: { value: Date }) => value.toISOString().slice(0, 10))
+  rateDate!: string;
 }

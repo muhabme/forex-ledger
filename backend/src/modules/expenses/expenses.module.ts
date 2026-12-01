@@ -7,10 +7,14 @@ import {
   ExpenseSchema,
 } from "@/modules/expenses/schemas/expense.schema.js";
 import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
+import { RatesModule } from "@/modules/rates/rates.module.js";
+import { SettingsModule } from "@/modules/settings/settings.module.js";
 
 @Module({
   imports: [
     MongooseModule.forFeature([{ name: Expense.name, schema: ExpenseSchema }]),
+    RatesModule,
+    SettingsModule,
   ],
   controllers: [ExpensesController],
   providers: [ExpensesService],

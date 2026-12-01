@@ -16,5 +16,6 @@ import { SettingsService } from "@/modules/settings/services/settings.service.js
   ],
   controllers: [SettingsController],
   providers: [SettingsService],
+  exports: [SettingsService],
 })
 export class SettingsModule {}
