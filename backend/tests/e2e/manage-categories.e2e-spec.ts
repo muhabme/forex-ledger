@@ -25,6 +25,13 @@ describe("Managing categories", () => {
     configureApp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
+
+    // Expenses need a home currency. Creating them in that same currency (EUR)
+    // uses a rate of 1, so these tests never ask Frankfurter for a rate.
+    await request(app.getHttpServer())
+      .put("/api/settings")
+      .send({ homeCurrency: "EUR" })
+      .expect(200);
   });
 
   afterAll(async () => {

@@ -2,11 +2,17 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
+  jest,
 } from "@jest/globals";
 import type { INestApplication } from "@nestjs/common";
+import {
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { getConnectionToken } from "@nestjs/mongoose";
 import { Test } from "@nestjs/testing";
 import type { Connection } from "mongoose";
@@ -16,16 +22,22 @@ import type { App } from "supertest/types.js";
 
 import { AppModule } from "@/app.module.js";
 import { configureApp } from "@/bootstrap.js";
+import { FrankfurterClient } from "@/modules/rates/clients/frankfurter.client.js";
 
 describe("POST /api/expenses", () => {
   let app: INestApplication<App>;
   let connection: Connection;
   let groceries: string;
+  // Stands in for Frankfurter, so the tests never reach the network.
+  const fetchRate = jest.fn<FrankfurterClient["fetchRate"]>();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(FrankfurterClient)
+      .useValue({ fetchRate })
+      .compile();
 
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -37,6 +49,18 @@ describe("POST /api/expenses", () => {
       .findOne({ name: "Groceries" });
 
     groceries = String(category?._id);
+
+    await request(app.getHttpServer())
+      .put("/api/settings")
+      .send({ homeCurrency: "EGP" })
+      .expect(200);
+  });
+
+  beforeEach(() => {
+    fetchRate.mockReset();
+    fetchRate.mockImplementation((_base, _quote, date) =>
+      Promise.resolve({ rate: "53.1234", date }),
+    );
   });
 
   afterEach(async () => {
@@ -66,7 +90,13 @@ describe("POST /api/expenses", () => {
       date: "2026-11-20",
       categoryId: groceries,
       description: "Lunch",
+      homeCurrency: "EGP",
+      // 12.50 EUR × 53.1234 = 664.0425 EGP -> 664.04
+      homeAmount: 66404,
+      rate: "53.1234",
+      rateDate: "2026-11-20",
     });
+    expect(fetchRate).toHaveBeenCalledWith("EUR", "EGP", "2026-11-20");
   });
 
   it("saves the expense to the database", async () => {
@@ -89,8 +119,88 @@ describe("POST /api/expenses", () => {
       currency: "JPY",
       date: new Date("2026-11-21T00:00:00.000Z"),
       category: new Types.ObjectId(groceries),
+      homeCurrency: "EGP",
+      // 980 JPY × 53.1234 = 52060.932 EGP -> 52060.93
+      homeAmount: 5206093,
+      rate: "53.1234",
+      rateDate: new Date("2026-11-21T00:00:00.000Z"),
     });
   });
+
+  it("keeps the expense's date and stores the earlier date its rate is from", async () => {
+    // Asked for Sunday 22 Nov; Frankfurter answers with Friday's rate.
+    fetchRate.mockResolvedValue({ rate: "53.1234", date: "2026-11-20" });
+
+    const response = await request(app.getHttpServer())
+      .post("/api/expenses")
+      .send({ ...VALID_EXPENSE, categoryId: groceries, date: "2026-11-22" })
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      date: "2026-11-22",
+      rateDate: "2026-11-20",
+    });
+  });
+
+  it("uses a rate of 1 without asking Frankfurter for the home currency", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/api/expenses")
+      .send({ ...VALID_EXPENSE, categoryId: groceries, currency: "EGP" })
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      amount: 1250,
+      homeAmount: 1250,
+      rate: "1",
+      rateDate: "2026-11-20",
+    });
+    expect(fetchRate).not.toHaveBeenCalled();
+  });
+
+  it("responds 409 until a home currency is chosen", async () => {
+    const settings = connection.collection("settings");
+    const saved = await settings.findOne();
+
+    await settings.deleteMany({});
+
+    const response = await request(app.getHttpServer())
+      .post("/api/expenses")
+      .send({ ...VALID_EXPENSE, categoryId: groceries })
+      .expect(409);
+
+    await settings.insertOne(saved ?? {});
+
+    expect(response.body).toMatchObject({
+      message: "Choose a home currency first.",
+    });
+    expect(await connection.collection("expenses").countDocuments()).toBe(0);
+  });
+
+  it.each([
+    [
+      503,
+      ServiceUnavailableException,
+      "Exchange rates are unavailable right now. Try again later.",
+    ],
+    [
+      422,
+      UnprocessableEntityException,
+      "No exchange rate from EUR to EGP exists for 2026-11-20.",
+    ],
+  ])(
+    "responds %i and saves nothing when Frankfurter has no rate",
+    async (status, Exception, message) => {
+      fetchRate.mockRejectedValue(new Exception(message));
+
+      const response = await request(app.getHttpServer())
+        .post("/api/expenses")
+        .send({ ...VALID_EXPENSE, categoryId: groceries })
+        .expect(status);
+
+      expect(response.body).toMatchObject({ message });
+      expect(await connection.collection("expenses").countDocuments()).toBe(0);
+    },
+  );
 
   it("returns a null description when none is given", async () => {
     const response = await request(app.getHttpServer())
