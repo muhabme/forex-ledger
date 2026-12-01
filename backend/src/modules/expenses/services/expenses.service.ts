@@ -3,17 +3,13 @@ import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import mongoose from "mongoose";
 
+import { toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
-
-// Midnight UTC keeps a calendar day (YYYY-MM-DD) the same in every time zone.
-function toUtcDay(day: string): Date {
-  return new Date(`${day}T00:00:00.000Z`);
-}
 
 @Injectable()
 export class ExpensesService {

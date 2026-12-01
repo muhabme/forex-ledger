@@ -65,6 +65,7 @@ describe("POST /api/expenses", () => {
 
   afterEach(async () => {
     await connection.collection("expenses").deleteMany({});
+    await connection.collection("rates").deleteMany({});
   });
 
   afterAll(async () => {
@@ -214,6 +215,54 @@ describe("POST /api/expenses", () => {
       .expect(201);
 
     expect(response.body).toMatchObject({ description: null });
+  });
+
+  describe("rates", () => {
+    async function post(date: string): Promise<void> {
+      await request(app.getHttpServer())
+        .post("/api/expenses")
+        .send({ ...VALID_EXPENSE, categoryId: groceries, date })
+        .expect(201);
+    }
+
+    it("asks Frankfurter once per pair and date, then reuses the saved rate", async () => {
+      await post("2026-11-20");
+      await post("2026-11-20");
+      await post("2026-11-21");
+
+      expect(fetchRate.mock.calls).toEqual([
+        ["EUR", "EGP", "2026-11-20"],
+        ["EUR", "EGP", "2026-11-21"],
+      ]);
+    });
+
+    it("saves each rate with the day it is from", async () => {
+      fetchRate.mockResolvedValue({ rate: "53.1234", date: "2026-11-20" });
+
+      await post("2026-11-22");
+
+      expect(
+        await connection
+          .collection("rates")
+          .findOne({}, { projection: { _id: 0 } }),
+      ).toMatchObject({
+        base: "EUR",
+        quote: "EGP",
+        date: new Date("2026-11-22T00:00:00.000Z"),
+        rate: "53.1234",
+        rateDate: new Date("2026-11-20T00:00:00.000Z"),
+      });
+    });
+
+    it("does not save today's rate, which Frankfurter may still update", async () => {
+      const today = new Date().toISOString().slice(0, 10);
+
+      await post(today);
+      await post(today);
+
+      expect(fetchRate).toHaveBeenCalledTimes(2);
+      expect(await connection.collection("rates").countDocuments()).toBe(0);
+    });
   });
 
   it("accepts today's date", async () => {
