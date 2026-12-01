@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
-  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -12,10 +11,8 @@ import {
 
 import { Exists } from "@/lib/rules/exists.rule.js";
 import { IsNotFutureDate } from "@/lib/rules/is-not-future-date.rule.js";
+import { IsSupportedCurrency } from "@/lib/rules/is-supported-currency.rule.js";
 import { Category } from "@/modules/categories/schemas/category.schema.js";
-import { CURRENCIES } from "@/modules/currencies/data/currencies.generated.js";
-
-const CURRENCY_CODES = CURRENCIES.map(({ code }) => code);
 
 export class CreateExpenseRequest {
   @ApiProperty({
@@ -32,7 +29,7 @@ export class CreateExpenseRequest {
     description: "A code from GET /api/currencies.",
     example: "EUR",
   })
-  @IsIn(CURRENCY_CODES, { message: "currency must be a supported currency" })
+  @IsSupportedCurrency()
   currency!: string;
 
   @ApiProperty({

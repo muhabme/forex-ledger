@@ -11,6 +11,7 @@ import { CategoriesModule } from "@/modules/categories/categories.module.js";
 import { CurrenciesModule } from "@/modules/currencies/currencies.module.js";
 import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { HealthCheckModule } from "@/modules/health-check/health-check.module.js";
+import { SettingsModule } from "@/modules/settings/settings.module.js";
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { HealthCheckModule } from "@/modules/health-check/health-check.module.js
     CategoriesModule,
     CurrenciesModule,
     ExpensesModule,
+    SettingsModule,
   ],
   providers: [ExistsRule],
 })

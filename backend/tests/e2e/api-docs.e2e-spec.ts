@@ -49,6 +49,7 @@ describe("API docs", () => {
       "/api/currencies",
       "/api/expenses",
       "/api/health",
+      "/api/settings",
     ]);
   });
 
@@ -130,6 +131,18 @@ describe("API docs", () => {
         409: { content: schemaRef("ErrorResponse") },
       },
     });
+    expect(document.paths["/api/settings"]?.get).toMatchObject({
+      tags: ["Settings"],
+      responses: { 200: { content: schemaRef("SettingsResponse") } },
+    });
+    expect(document.paths["/api/settings"]?.put).toMatchObject({
+      tags: ["Settings"],
+      requestBody: { content: schemaRef("UpdateSettingsRequest") },
+      responses: {
+        200: { content: schemaRef("SettingsResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+      },
+    });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({
       tags: ["Expenses"],
       summary: "Record an expense",
@@ -188,7 +201,13 @@ describe("API docs", () => {
   interface OpenApiDocument {
     paths: Record<
       string,
-      | { get?: unknown; post?: unknown; patch?: unknown; delete?: unknown }
+      | {
+          get?: unknown;
+          post?: unknown;
+          put?: unknown;
+          patch?: unknown;
+          delete?: unknown;
+        }
       | undefined
     >;
     components: { schemas: Record<string, unknown> };
