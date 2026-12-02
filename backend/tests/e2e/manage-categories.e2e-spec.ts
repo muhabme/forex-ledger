@@ -200,6 +200,36 @@ describe("Managing categories", () => {
       ]);
     });
 
+    it("counts a category only subscriptions use as in use, and moves them too", async () => {
+      const id = await createCategory("Streaming");
+      const replacement = await createCategory("Media");
+      const subscription = await request(app.getHttpServer())
+        .post("/api/subscriptions")
+        .send({
+          name: "Netflix",
+          price: 1599,
+          currency: "EUR",
+          billingCycle: "monthly",
+          nextBillingDate: "2026-12-15",
+          categoryId: id,
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .delete(`/api/categories/${id}`)
+        .expect(409);
+
+      await request(app.getHttpServer())
+        .delete(`/api/categories/${id}?moveTo=${replacement}`)
+        .expect(204);
+
+      const saved = await connection.collection("subscriptions").findOne({
+        _id: new Types.ObjectId((subscription.body as { id: string }).id),
+      });
+
+      expect(String(saved?.category)).toBe(replacement);
+    });
+
     it.each([
       ["is not an id", "treats"],
       ["is an unknown category", UNKNOWN_ID],

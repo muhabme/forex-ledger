@@ -19,6 +19,7 @@ import {
   CATEGORY_NAME_COLLATION,
 } from "@/modules/categories/schemas/category.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
+import { Subscription } from "@/modules/subscriptions/schemas/subscription.schema.js";
 
 const DUPLICATE_NAME = "A category with this name already exists.";
 
@@ -29,6 +30,8 @@ export class CategoriesService implements OnApplicationBootstrap {
     private readonly categoryModel: Model<Category>,
     @InjectModel(Expense.name)
     private readonly expenseModel: Model<Expense>,
+    @InjectModel(Subscription.name)
+    private readonly subscriptionModel: Model<Subscription>,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -96,8 +99,8 @@ export class CategoriesService implements OnApplicationBootstrap {
     }
   }
 
-  // Expenses in the category are moved to moveTo first. Without moveTo, a
-  // category in use can't be deleted
+  // Expenses and subscriptions in the category are moved to moveTo first.
+  // Without moveTo, a category in use can't be deleted
   async delete(
     id: Types.ObjectId,
     { moveTo }: DeleteCategoryRequest,
@@ -114,16 +117,24 @@ export class CategoriesService implements OnApplicationBootstrap {
     }
 
     const category = await this.findOrFail(id);
-    const isInUse = (await this.expenseModel.exists({ category: id })) !== null;
+    const [expense, subscription] = await Promise.all([
+      this.expenseModel.exists({ category: id }),
+      this.subscriptionModel.exists({ category: id }),
+    ]);
+    const isInUse = expense !== null || subscription !== null;
 
     if (isInUse && moveTo === undefined) {
       throw new ConflictException(
-        "This category is used by expenses. Choose a category to move them to (moveTo).",
+        "This category is used by expenses or subscriptions. Choose a category to move them to (moveTo).",
       );
     }
 
     if (isInUse) {
       await this.expenseModel.updateMany(
+        { category: id },
+        { category: moveTo },
+      );
+      await this.subscriptionModel.updateMany(
         { category: id },
         { category: moveTo },
       );

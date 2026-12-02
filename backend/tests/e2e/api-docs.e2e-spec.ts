@@ -51,6 +51,7 @@ describe("API docs", () => {
       "/api/expenses/{id}",
       "/api/health",
       "/api/settings",
+      "/api/subscriptions",
       "/api/summary",
     ]);
   });
@@ -199,6 +200,29 @@ describe("API docs", () => {
         200: { content: schemaRef("SummaryResponse") },
         400: { content: schemaRef("ErrorResponse") },
         409: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/subscriptions"]?.post).toMatchObject({
+      tags: ["Subscriptions"],
+      requestBody: { content: schemaRef("CreateSubscriptionRequest") },
+      responses: {
+        201: { content: schemaRef("SubscriptionResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/subscriptions"]?.get).toMatchObject({
+      tags: ["Subscriptions"],
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: {
+                type: "array",
+                items: { $ref: "#/components/schemas/SubscriptionResponse" },
+              },
+            },
+          },
+        },
       },
     });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({

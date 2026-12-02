@@ -103,7 +103,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: "Delete a category",
     description:
-      "A category that expenses use can only be deleted with a replacement (moveTo): its expenses are moved there first.",
+      "A category that expenses or subscriptions use can only be deleted with a replacement (moveTo). They are moved there first.",
   })
   @ApiParam({ name: "id", description: "The category's id." })
   @ApiNoContentResponse({ description: "The category was deleted." })
@@ -117,7 +117,8 @@ export class CategoriesController {
     type: ErrorResponse,
   })
   @ApiConflictResponse({
-    description: "Expenses use this category and no moveTo was given.",
+    description:
+      "Expenses or subscriptions use this category and no moveTo was given.",
     type: ErrorResponse,
   })
   async delete(

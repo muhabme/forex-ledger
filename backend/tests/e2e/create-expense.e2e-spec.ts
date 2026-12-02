@@ -130,7 +130,7 @@ describe("POST /api/expenses", () => {
   });
 
   it("keeps the expense's date and stores the earlier date its rate is from", async () => {
-    // Asked for Sunday 22 Nov; Frankfurter answers with Friday's rate.
+    // Asked for Sunday 22 Nov, Frankfurter answers with Friday's rate
     fetchRate.mockResolvedValue({ rate: "53.1234", date: "2026-11-20" });
 
     const response = await request(app.getHttpServer())
