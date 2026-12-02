@@ -1,9 +1,14 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import mongoose from "mongoose";
 
-import { toUtcDay } from "@/lib/helpers/utc-day.js";
+import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
@@ -13,6 +18,8 @@ import { SettingsService } from "@/modules/settings/services/settings.service.js
 
 @Injectable()
 export class ExpensesService {
+  private readonly logger = new Logger(ExpensesService.name);
+
   constructor(
     @InjectModel(Expense.name) private readonly expenseModel: Model<Expense>,
     private readonly ratesService: RatesService,
@@ -49,5 +56,51 @@ export class ExpensesService {
       rateDate: toUtcDay(rateDate),
       provisional: isProvisional,
     });
+  }
+
+  /**
+   * Asks again for the rate of each provisional expense and, where Frankfurter
+   * now answers, replaces its stand-in rate and converted amount. Stops at the
+   * first one Frankfurter still cannot answer, and the next run tries again.
+   */
+  async replaceProvisionalRates(): Promise<void> {
+    const expenses = await this.expenseModel
+      .find({ provisional: true })
+      .sort({ date: 1 });
+
+    for (const expense of expenses) {
+      let exchangeRate;
+
+      try {
+        exchangeRate = await this.ratesService.getRate(
+          expense.currency,
+          expense.homeCurrency,
+          fromUtcDay(expense.date),
+        );
+      } catch (error) {
+        // Frankfurter has no rate for that day at all; the stand-in stays.
+        if (error instanceof UnprocessableEntityException) {
+          this.logger.warn(`Expense ${expense.id}: ${error.message}`);
+          continue;
+        }
+
+        throw error;
+      }
+
+      if (exchangeRate.isProvisional) {
+        return;
+      }
+
+      expense.rate = exchangeRate.rate;
+      expense.rateDate = toUtcDay(exchangeRate.date);
+      expense.homeAmount = convert(
+        expense.amount,
+        expense.currency,
+        expense.homeCurrency,
+        exchangeRate.rate,
+      );
+      expense.provisional = false;
+      await expense.save();
+    }
   }
 }
