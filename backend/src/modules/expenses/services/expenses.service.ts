@@ -13,6 +13,7 @@ import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expenses.request.js";
+import type { UpdateExpenseRequest } from "@/modules/expenses/requests/update-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
@@ -115,6 +116,55 @@ export class ExpensesService {
     }
 
     return expense;
+  }
+
+  async update(
+    id: Types.ObjectId,
+    request: UpdateExpenseRequest,
+  ): Promise<ExpenseDocument> {
+    const expense = await this.findById(id);
+
+    if (request.amount !== undefined) {
+      expense.amount = request.amount;
+    }
+
+    if (request.currency !== undefined) {
+      expense.currency = request.currency;
+    }
+
+    if (request.date !== undefined) {
+      expense.date = toUtcDay(request.date);
+    }
+
+    if (request.categoryId !== undefined) {
+      expense.category = new mongoose.Types.ObjectId(request.categoryId);
+    }
+
+    if (request.description !== undefined) {
+      expense.description = request.description ?? undefined;
+    }
+
+    // isModified stays false if the same value was sent again
+    if (expense.isModified("currency") || expense.isModified("date")) {
+      const exchangeRate = await this.ratesService.getRate(
+        expense.currency,
+        expense.homeCurrency,
+        fromUtcDay(expense.date),
+      );
+
+      expense.rate = exchangeRate.rate;
+      expense.rateDate = toUtcDay(exchangeRate.date);
+      expense.provisional = exchangeRate.isProvisional;
+    }
+
+    expense.homeAmount = toHomeAmount(
+      expense.amount,
+      expense.currency,
+      expense.homeCurrency,
+      expense.rate,
+    );
+
+    return expense.save();
   }
 
   async replaceProvisionalRates(): Promise<void> {
