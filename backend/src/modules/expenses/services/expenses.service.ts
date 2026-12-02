@@ -17,9 +17,10 @@ import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expen
 import type { UpdateExpenseRequest } from "@/modules/expenses/requests/update-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
-import type { ExchangeRate } from "@/modules/rates/services/rates.service.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
+
+const RATE_LOOKUPS_AT_ONCE = 10;
 
 // A huge amount can convert to more than a number can store exactly
 function toHomeAmount(
@@ -207,42 +208,62 @@ export class ExpensesService implements OnModuleInit {
     const expenses = await this.expenseModel.find({
       homeCurrency: { $ne: homeCurrency },
     });
-    const rates = new Map<string, ExchangeRate>();
-    const updates = [];
+    const lookups = new Map<
+      string,
+      { currency: string; day: string; sameRate: ExpenseDocument[] }
+    >();
 
     for (const expense of expenses) {
       const day = fromUtcDay(expense.date);
       const key = `${expense.currency}/${day}`;
-      let exchangeRate = rates.get(key);
+      const lookup = lookups.get(key) ?? {
+        currency: expense.currency,
+        day,
+        sameRate: [],
+      };
 
-      if (exchangeRate === undefined) {
-        exchangeRate = await this.ratesService.getRate(
-          expense.currency,
-          homeCurrency,
-          day,
-        );
-        rates.set(key, exchangeRate);
-      }
+      lookup.sameRate.push(expense);
+      lookups.set(key, lookup);
+    }
 
-      updates.push({
-        updateOne: {
-          filter: { _id: expense._id },
-          update: {
-            $set: {
+    const pending = [...lookups.values()];
+    const updates = [];
+
+    // A few at a time, so a long history doesn't flood Frankfurter
+    for (let start = 0; start < pending.length; start += RATE_LOOKUPS_AT_ONCE) {
+      const converted = await Promise.all(
+        pending
+          .slice(start, start + RATE_LOOKUPS_AT_ONCE)
+          .map(async ({ currency, day, sameRate }) => {
+            const exchangeRate = await this.ratesService.getRate(
+              currency,
               homeCurrency,
-              homeAmount: toHomeAmount(
-                expense.amount,
-                expense.currency,
-                homeCurrency,
-                exchangeRate.rate,
-              ),
-              rate: exchangeRate.rate,
-              rateDate: toUtcDay(exchangeRate.date),
-              provisional: exchangeRate.isProvisional,
-            },
-          },
-        },
-      });
+              day,
+            );
+
+            return sameRate.map((expense) => ({
+              updateOne: {
+                filter: { _id: expense._id },
+                update: {
+                  $set: {
+                    homeCurrency,
+                    homeAmount: toHomeAmount(
+                      expense.amount,
+                      expense.currency,
+                      homeCurrency,
+                      exchangeRate.rate,
+                    ),
+                    rate: exchangeRate.rate,
+                    rateDate: toUtcDay(exchangeRate.date),
+                    provisional: exchangeRate.isProvisional,
+                  },
+                },
+              },
+            }));
+          }),
+      );
+
+      updates.push(...converted.flat());
     }
 
     if (updates.length > 0) {
