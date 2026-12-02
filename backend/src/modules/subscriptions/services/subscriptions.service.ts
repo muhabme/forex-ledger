@@ -18,12 +18,20 @@ export interface Estimate {
   provisional: boolean;
 }
 
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
 function today(): Date {
   return toUtcDay(fromUtcDay(new Date()));
 }
 
 @Injectable()
 export class SubscriptionsService {
+  private readonly todaysRates = new Map<
+    string,
+    { day: string; expiresAt: number; rate: ExchangeRate | null }
+  >();
+
   constructor(
     @InjectModel(Subscription.name)
     private readonly subscriptionModel: Model<Subscription>,
@@ -48,8 +56,8 @@ export class SubscriptionsService {
     return this.subscriptionModel.find().sort({ nextBillingDate: 1, name: 1 });
   }
 
-  // One rate per currency: today's, or the last saved one while Frankfurter is
-  // down
+  // One rate per currency, all looked up at once: today's, or the last saved
+  // one while Frankfurter is down
   async estimateNextCharges(
     subscriptions: SubscriptionDocument[],
   ): Promise<(Estimate | null)[]> {
@@ -59,13 +67,17 @@ export class SubscriptionsService {
       return subscriptions.map(() => null);
     }
 
-    const rates = new Map<string, ExchangeRate | null>();
-
-    for (const { currency } of subscriptions) {
-      if (!rates.has(currency)) {
-        rates.set(currency, await this.latestRate(currency, homeCurrency));
-      }
-    }
+    const currencies = [
+      ...new Set(subscriptions.map(({ currency }) => currency)),
+    ];
+    const rates = new Map(
+      await Promise.all(
+        currencies.map(
+          async (currency) =>
+            [currency, await this.latestRate(currency, homeCurrency)] as const,
+        ),
+      ),
+    );
 
     return subscriptions.map(({ price, currency }) => {
       const rate = rates.get(currency);
@@ -94,20 +106,34 @@ export class SubscriptionsService {
     currency: string,
     homeCurrency: string,
   ): Promise<ExchangeRate | null> {
+    const day = fromUtcDay(today());
+    const key = `${currency}/${homeCurrency}`;
+    const kept = this.todaysRates.get(key);
+
+    if (kept !== undefined && kept.day === day && kept.expiresAt > Date.now()) {
+      return kept.rate;
+    }
+
+    let rate: ExchangeRate | null;
+
     try {
-      return await this.ratesService.getRate(
-        currency,
-        homeCurrency,
-        fromUtcDay(today()),
-      );
+      rate = await this.ratesService.getRate(currency, homeCurrency, day);
     } catch (error) {
       // No rate at all, or Frankfurter down with nothing saved
-      if (error instanceof HttpException) {
-        return null;
+      if (!(error instanceof HttpException)) {
+        throw error;
       }
 
-      throw error;
+      rate = null;
     }
+
+    // A missing or stand-in rate is tried again soon, so the estimates come
+    // back shortly after Frankfurter does
+    const keepFor = rate === null || rate.isProvisional ? MINUTE_MS : HOUR_MS;
+
+    this.todaysRates.set(key, { day, expiresAt: Date.now() + keepFor, rate });
+
+    return rate;
   }
 
   async findById(id: Types.ObjectId): Promise<SubscriptionDocument> {
