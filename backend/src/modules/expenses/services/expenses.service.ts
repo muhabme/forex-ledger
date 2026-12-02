@@ -143,6 +143,14 @@ export class ExpensesService {
     return expense.save();
   }
 
+  async delete(id: Types.ObjectId): Promise<void> {
+    const deleted = await this.expenseModel.findByIdAndDelete(id);
+
+    if (deleted === null) {
+      throw new NotFoundException("Expense not found.");
+    }
+  }
+
   /**
    * Asks again for the rate of each provisional expense and, where Frankfurter
    * now answers, replaces its stand-in rate and converted amount. Stops at the

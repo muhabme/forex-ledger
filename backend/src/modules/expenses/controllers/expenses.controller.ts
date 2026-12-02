@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -11,6 +14,7 @@ import { ParseObjectIdPipe } from "@nestjs/mongoose";
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -101,5 +105,24 @@ export class ExpensesController {
     @Body() request: UpdateExpenseRequest,
   ): Promise<ExpenseResponse> {
     return ExpenseResponse.from(await this.expensesService.update(id, request));
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Delete an expense" })
+  @ApiParam({ name: "id", description: "The expense's id." })
+  @ApiNoContentResponse({ description: "The expense was deleted." })
+  @ApiBadRequestResponse({
+    description: "The id is invalid.",
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse({
+    description: "No expense has this id.",
+    type: ErrorResponse,
+  })
+  async delete(
+    @Param("id", ParseObjectIdPipe) id: Types.ObjectId,
+  ): Promise<void> {
+    await this.expensesService.delete(id);
   }
 }

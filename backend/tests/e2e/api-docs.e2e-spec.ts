@@ -180,6 +180,14 @@ describe("API docs", () => {
         503: { content: schemaRef("ErrorResponse") },
       },
     });
+    expect(document.paths["/api/expenses/{id}"]?.delete).toMatchObject({
+      tags: ["Expenses"],
+      summary: "Delete an expense",
+      responses: {
+        204: { description: "The expense was deleted." },
+        404: { content: schemaRef("ErrorResponse") },
+      },
+    });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({
       tags: ["Expenses"],
       summary: "Record an expense",
