@@ -51,6 +51,7 @@ describe("API docs", () => {
       "/api/expenses/{id}",
       "/api/health",
       "/api/settings",
+      "/api/summary",
     ]);
   });
 
@@ -187,6 +188,17 @@ describe("API docs", () => {
       responses: {
         204: { description: "The expense was deleted." },
         404: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/summary"]?.get).toMatchObject({
+      tags: ["Summary"],
+      parameters: expect.arrayContaining([
+        expect.objectContaining({ name: "month", in: "query", required: true }),
+      ]),
+      responses: {
+        200: { content: schemaRef("SummaryResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+        409: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({

@@ -32,8 +32,8 @@ export class CategoriesService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    // Mongoose builds indexes in the background. wait for the unique name index
-    // so no request can save a duplicate before it exists.
+    // Mongoose builds indexes in the background, so wait for the unique name
+    // index before any request can save a duplicate
     await this.categoryModel.init();
 
     const categories = await this.categoryModel.countDocuments();
@@ -43,8 +43,8 @@ export class CategoriesService implements OnApplicationBootstrap {
       return;
     }
 
-    // Upserts rather than inserts: apps starting at the same time (e.g. parallel
-    // test workers) may all see an empty collection, and must not collide.
+    // Upsert so apps starting at the same time (like parallel test workers)
+    // don't collide when they all see an empty collection
     await this.categoryModel.bulkWrite(
       defaultCategory.asListOf("values").map((name) => ({
         updateOne: {
@@ -63,8 +63,8 @@ export class CategoriesService implements OnApplicationBootstrap {
       .sort({ name: 1 });
   }
 
-  // Duplicate names are caught from the unique index rather than looked up
-  // first, so two requests saving the same name at once cannot both succeed.
+  // The unique index catches duplicates instead of a lookup first, so two
+  // requests saving the same name at once can't both succeed
   async create(request: CreateCategoryRequest): Promise<CategoryDocument> {
     try {
       return await this.categoryModel.create({ name: request.name });
@@ -96,10 +96,8 @@ export class CategoriesService implements OnApplicationBootstrap {
     }
   }
 
-  /**
-   * Deletes a category. Expenses filed under it are first moved to the
-   * `moveTo` category; without one, a category in use cannot be deleted.
-   */
+  // Expenses in the category are moved to moveTo first. Without moveTo, a
+  // category in use can't be deleted
   async delete(
     id: Types.ObjectId,
     { moveTo }: DeleteCategoryRequest,

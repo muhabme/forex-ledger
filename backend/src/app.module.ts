@@ -13,6 +13,7 @@ import { CurrenciesModule } from "@/modules/currencies/currencies.module.js";
 import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { HealthCheckModule } from "@/modules/health-check/health-check.module.js";
 import { SettingsModule } from "@/modules/settings/settings.module.js";
+import { SummaryModule } from "@/modules/summary/summary.module.js";
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { SettingsModule } from "@/modules/settings/settings.module.js";
     CurrenciesModule,
     ExpensesModule,
     SettingsModule,
+    SummaryModule,
   ],
   providers: [ExistsRule],
 })

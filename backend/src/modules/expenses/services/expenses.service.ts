@@ -10,7 +10,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
-import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
+import { fromUtcDay, monthRange, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
 import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expenses.request.js";
@@ -73,10 +73,7 @@ export class ExpensesService implements OnModuleInit {
     month,
     categoryId,
   }: ListExpensesRequest): Promise<ExpenseDocument[]> {
-    const start = toUtcDay(`${month}-01`);
-    const end = new Date(start);
-
-    end.setUTCMonth(end.getUTCMonth() + 1);
+    const { start, end } = monthRange(month);
 
     return (
       this.expenseModel
