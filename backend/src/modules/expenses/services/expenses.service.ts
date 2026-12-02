@@ -167,6 +167,14 @@ export class ExpensesService {
     return expense.save();
   }
 
+  async delete(id: Types.ObjectId): Promise<void> {
+    const deleted = await this.expenseModel.findByIdAndDelete(id);
+
+    if (deleted === null) {
+      throw new NotFoundException("Expense not found.");
+    }
+  }
+
   async replaceProvisionalRates(): Promise<void> {
     const expenses = await this.expenseModel
       .find({ provisional: true })

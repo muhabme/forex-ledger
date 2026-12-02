@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -12,6 +15,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -117,5 +121,20 @@ export class ExpensesController {
     @Body() request: UpdateExpenseRequest,
   ): Promise<ExpenseResponse> {
     return ExpenseResponse.from(await this.expensesService.update(id, request));
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Delete an expense" })
+  @ApiNoContentResponse({ description: "Deleted" })
+  @ApiBadRequestResponse({ description: "Invalid id", type: ErrorResponse })
+  @ApiNotFoundResponse({
+    description: "Expense not found",
+    type: ErrorResponse,
+  })
+  async delete(
+    @Param("id", ParseObjectIdPipe) id: Types.ObjectId,
+  ): Promise<void> {
+    await this.expensesService.delete(id);
   }
 }
