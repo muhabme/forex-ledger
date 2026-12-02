@@ -11,6 +11,7 @@ import mongoose from "mongoose";
 import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
+import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expenses.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
@@ -56,6 +57,30 @@ export class ExpensesService {
       rateDate: toUtcDay(rateDate),
       provisional: isProvisional,
     });
+  }
+
+  /** The expenses of a month (YYYY-MM), optionally of one category, newest first. */
+  async findByMonth({
+    month,
+    categoryId,
+  }: ListExpensesRequest): Promise<ExpenseDocument[]> {
+    const start = toUtcDay(`${month}-01`);
+    const end = new Date(start);
+
+    end.setUTCMonth(end.getUTCMonth() + 1);
+
+    return (
+      this.expenseModel
+        .find({
+          date: { $gte: start, $lt: end },
+          ...(categoryId === undefined
+            ? {}
+            : { category: new mongoose.Types.ObjectId(categoryId) }),
+        })
+        // Same-day expenses: the one added last first. Ids grow with each insert,
+        // even within the same millisecond, unlike createdAt.
+        .sort({ date: -1, _id: -1 })
+    );
   }
 
   /**

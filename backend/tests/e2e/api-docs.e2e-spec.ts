@@ -143,6 +143,31 @@ describe("API docs", () => {
         400: { content: schemaRef("ErrorResponse") },
       },
     });
+    expect(document.paths["/api/expenses"]?.get).toMatchObject({
+      tags: ["Expenses"],
+      summary: "List a month's expenses",
+      parameters: expect.arrayContaining([
+        expect.objectContaining({ name: "month", in: "query", required: true }),
+        expect.objectContaining({
+          name: "categoryId",
+          in: "query",
+          required: false,
+        }),
+      ]),
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: {
+                type: "array",
+                items: { $ref: "#/components/schemas/ExpenseResponse" },
+              },
+            },
+          },
+        },
+        400: { content: schemaRef("ErrorResponse") },
+      },
+    });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({
       tags: ["Expenses"],
       summary: "Record an expense",
