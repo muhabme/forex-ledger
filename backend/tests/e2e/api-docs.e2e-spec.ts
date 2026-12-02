@@ -48,6 +48,7 @@ describe("API docs", () => {
       "/api/categories/{id}",
       "/api/currencies",
       "/api/expenses",
+      "/api/expenses/{id}",
       "/api/health",
       "/api/settings",
     ]);
@@ -166,6 +167,17 @@ describe("API docs", () => {
           },
         },
         400: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/expenses/{id}"]?.patch).toMatchObject({
+      tags: ["Expenses"],
+      summary: "Change an expense",
+      requestBody: { content: schemaRef("UpdateExpenseRequest") },
+      responses: {
+        200: { content: schemaRef("ExpenseResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+        404: { content: schemaRef("ErrorResponse") },
+        503: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({
