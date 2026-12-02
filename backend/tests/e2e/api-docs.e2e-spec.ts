@@ -142,6 +142,7 @@ describe("API docs", () => {
       responses: {
         200: { content: schemaRef("SettingsResponse") },
         400: { content: schemaRef("ErrorResponse") },
+        503: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/expenses"]?.get).toMatchObject({

@@ -1,3 +1,4 @@
+import type { OnModuleInit } from "@nestjs/common";
 import {
   ConflictException,
   Injectable,
@@ -16,11 +17,12 @@ import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expen
 import type { UpdateExpenseRequest } from "@/modules/expenses/requests/update-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
+import type { ExchangeRate } from "@/modules/rates/services/rates.service.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
 
 @Injectable()
-export class ExpensesService {
+export class ExpensesService implements OnModuleInit {
   private readonly logger = new Logger(ExpensesService.name);
 
   constructor(
@@ -29,7 +31,13 @@ export class ExpensesService {
     private readonly settingsService: SettingsService,
   ) {}
 
-  /** Saves the expense with its amount converted to the home currency at the rate of its date. */
+  onModuleInit(): void {
+    this.settingsService.onHomeCurrencyChange((homeCurrency) =>
+      this.convertAllTo(homeCurrency),
+    );
+  }
+
+  // Converts the amount to the home currency at the rate of the expense's date
   async create(request: CreateExpenseRequest): Promise<ExpenseDocument> {
     const { homeCurrency } = await this.settingsService.find();
 
@@ -61,7 +69,6 @@ export class ExpensesService {
     });
   }
 
-  /** The expenses of a month (YYYY-MM), optionally of one category, newest first. */
   async findByMonth({
     month,
     categoryId,
@@ -79,17 +86,14 @@ export class ExpensesService {
             ? {}
             : { category: new mongoose.Types.ObjectId(categoryId) }),
         })
-        // Same-day expenses: the one added last first. Ids grow with each insert,
-        // even within the same millisecond, unlike createdAt.
+        // _id keeps insert order for same-day expenses, even within the same
+        // millisecond, which createdAt doesn't
         .sort({ date: -1, _id: -1 })
     );
   }
 
-  /**
-   * Changes the given fields. A new date or currency takes the rate of that
-   * date and currency. any change to the amount, date or currency recalculates
-   * the converted amount.
-   */
+  // A new date or currency gets a new rate, and the converted amount is always
+  // recalculated
   async update(
     id: Types.ObjectId,
     request: UpdateExpenseRequest,
@@ -120,7 +124,7 @@ export class ExpensesService {
       expense.description = request.description ?? undefined;
     }
 
-    // Mongoose only marks a field modified when its value actually changed.
+    // isModified stays false if the same value was sent again
     if (expense.isModified("currency") || expense.isModified("date")) {
       const exchangeRate = await this.ratesService.getRate(
         expense.currency,
@@ -143,6 +147,53 @@ export class ExpensesService {
     return expense.save();
   }
 
+  // Gets every rate before writing anything, so one missing rate leaves all
+  // expenses untouched. Saved rates are reused, so switching back is instant
+  async convertAllTo(homeCurrency: string): Promise<void> {
+    const expenses = await this.expenseModel.find();
+    const rates = new Map<string, ExchangeRate>();
+    const updates = [];
+
+    for (const expense of expenses) {
+      const day = fromUtcDay(expense.date);
+      const key = `${expense.currency}/${day}`;
+      let exchangeRate = rates.get(key);
+
+      if (exchangeRate === undefined) {
+        exchangeRate = await this.ratesService.getRate(
+          expense.currency,
+          homeCurrency,
+          day,
+        );
+        rates.set(key, exchangeRate);
+      }
+
+      updates.push({
+        updateOne: {
+          filter: { _id: expense._id },
+          update: {
+            $set: {
+              homeCurrency,
+              homeAmount: convert(
+                expense.amount,
+                expense.currency,
+                homeCurrency,
+                exchangeRate.rate,
+              ),
+              rate: exchangeRate.rate,
+              rateDate: toUtcDay(exchangeRate.date),
+              provisional: exchangeRate.isProvisional,
+            },
+          },
+        },
+      });
+    }
+
+    if (updates.length > 0) {
+      await this.expenseModel.bulkWrite(updates);
+    }
+  }
+
   async delete(id: Types.ObjectId): Promise<void> {
     const deleted = await this.expenseModel.findByIdAndDelete(id);
 
@@ -151,11 +202,8 @@ export class ExpensesService {
     }
   }
 
-  /**
-   * Asks again for the rate of each provisional expense and, where Frankfurter
-   * now answers, replaces its stand-in rate and converted amount. Stops at the
-   * first one Frankfurter still cannot answer, and the next run tries again.
-   */
+  // Retries provisional expenses oldest first, and stops at the first one
+  // Frankfurter still can't answer
   async replaceProvisionalRates(): Promise<void> {
     const expenses = await this.expenseModel
       .find({ provisional: true })
@@ -171,7 +219,7 @@ export class ExpensesService {
           fromUtcDay(expense.date),
         );
       } catch (error) {
-        // Frankfurter has no rate for that day at all; the stand-in stays.
+        // Frankfurter has no rate for that day at all, so keep the stand-in
         if (error instanceof UnprocessableEntityException) {
           this.logger.warn(`Expense ${expense.id}: ${error.message}`);
           continue;

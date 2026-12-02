@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
 
@@ -20,7 +21,7 @@ export class SettingsController {
   @ApiOperation({
     summary: "Get the ledger's settings",
     description:
-      "homeCurrency is null until the user picks one; the front end asks for it on first run.",
+      "homeCurrency is null until the user picks one. The front end asks for it on first run.",
   })
   @ApiOkResponse({ description: "The settings.", type: SettingsResponse })
   async find(): Promise<SettingsResponse> {
@@ -28,13 +29,22 @@ export class SettingsController {
   }
 
   @Put()
-  @ApiOperation({ summary: "Set the home currency" })
+  @ApiOperation({
+    summary: "Set the home currency",
+    description:
+      "Changing it converts every expense to the new home currency at the rate of its own date. Saved rates are reused, and if Frankfurter is unreachable the last saved rate is used and marked provisional.",
+  })
   @ApiOkResponse({
     description: "The updated settings.",
     type: SettingsResponse,
   })
   @ApiBadRequestResponse({
     description: "homeCurrency is not a supported currency.",
+    type: ErrorResponse,
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      "An expense needs a rate that Frankfurter can't give and none is saved. Nothing was changed.",
     type: ErrorResponse,
   })
   async update(

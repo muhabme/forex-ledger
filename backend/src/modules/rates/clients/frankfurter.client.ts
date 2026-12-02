@@ -59,9 +59,8 @@ function unavailable(): ServiceUnavailableException {
   );
 }
 
-// JavaScript prints very small numbers in exponent form ("7.3e-7"), but the
-// money module needs plain decimal digits ("0.00000073"). Expanding the printed
-// digits keeps the published value exactly without float rounding.
+// Small numbers print as "7.3e-7" but the money module needs "0.00000073"
+// Expanding the printed digits keeps the published value exact
 function toDecimalString(value: number): string {
   const text = String(value);
   const match = /^(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text);

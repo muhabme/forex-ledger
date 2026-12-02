@@ -8,11 +8,11 @@ import { FrankfurterClient } from "@/modules/rates/clients/frankfurter.client.js
 import { Rate } from "@/modules/rates/schemas/rate.schema.js";
 
 export interface ExchangeRate {
-  /** Units of the quote currency per one unit of the base, as published, e.g. "53.1234". */
+  // Units of the quote currency per one unit of the base, as published
   rate: string;
-  /** The day the rate is from. */
+  // Can be earlier than the requested day, for weekends and holidays
   date: string;
-  /** True when Frankfurter could not be reached and an earlier saved rate stands in. */
+  // Frankfurter was unreachable and an earlier saved rate stands in
   isProvisional: boolean;
 }
 
@@ -23,17 +23,13 @@ export class RatesService implements OnApplicationBootstrap {
     @InjectModel(Rate.name) private readonly rateModel: Model<Rate>,
   ) {}
 
-  // Waits for the unique (base, quote, date) index, which keeps one rate per pair and day.
+  // Wait for the unique (base, quote, date) index
   async onApplicationBootstrap(): Promise<void> {
     await this.rateModel.init();
   }
 
-  /**
-   * How many units of `to` one unit of `from` was worth on `date` (YYYY-MM-DD).
-   * Saved rates are used first; Frankfurter is only asked for ones not saved yet.
-   * If Frankfurter cannot be reached, the last saved rate on or before `date`
-   * stands in, marked provisional.
-   */
+  // Saved rates first, then Frankfurter. If Frankfurter is unreachable, the last
+  // saved rate on or before the date stands in, marked provisional
   async getRate(from: string, to: string, date: string): Promise<ExchangeRate> {
     if (from === to) {
       return { rate: "1", date, isProvisional: false };
@@ -65,11 +61,11 @@ export class RatesService implements OnApplicationBootstrap {
       throw error;
     }
 
-    // Today's rate may still be published or revised later today; past days are final.
+    // Today's rate can still change later today, past days are final
     const isFinal = date < fromUtcDay(new Date());
 
     if (isFinal) {
-      // An upsert, so two requests saving the same rate at once do not collide.
+      // Upsert so two requests saving the same rate at once don't collide
       await this.rateModel.updateOne(
         { base: from, quote: to, date: toUtcDay(date) },
         {
@@ -85,8 +81,7 @@ export class RatesService implements OnApplicationBootstrap {
     return { ...fetched, isProvisional: false };
   }
 
-  // The fallback is not saved: it is not the rate of `date`, and the real one
-  // replaces it once Frankfurter answers again.
+  // Not saved, since it isn't the rate of that day and gets replaced later
   private async lastSavedRate(
     from: string,
     to: string,

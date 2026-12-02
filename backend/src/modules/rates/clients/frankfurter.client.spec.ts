@@ -50,7 +50,7 @@ describe("FrankfurterClient", () => {
       }),
     );
 
-    // Asked for a Sunday; Frankfurter answers with Friday's rate.
+    // Asked for a Sunday, Frankfurter answers with Friday's rate
     await expect(client.fetchRate("EUR", "EGP", "2026-11-22")).resolves.toEqual(
       { rate: "53.1234", date: "2026-11-20" },
     );
