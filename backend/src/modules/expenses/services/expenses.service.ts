@@ -2,15 +2,17 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
-import type { Model } from "mongoose";
+import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
 import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
+import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expenses.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
@@ -80,6 +82,39 @@ export class ExpensesService {
       rateDate: toUtcDay(rateDate),
       provisional: isProvisional,
     });
+  }
+
+  async findByMonth({
+    month,
+    categoryId,
+  }: ListExpensesRequest): Promise<ExpenseDocument[]> {
+    const start = toUtcDay(`${month}-01`);
+    const end = new Date(start);
+
+    end.setUTCMonth(end.getUTCMonth() + 1);
+
+    return (
+      this.expenseModel
+        .find({
+          date: { $gte: start, $lt: end },
+          ...(categoryId === undefined
+            ? {}
+            : { category: new mongoose.Types.ObjectId(categoryId) }),
+        })
+        // _id keeps insert order for same-day expenses, even within the same
+        // millisecond, which createdAt doesn't
+        .sort({ date: -1, _id: -1 })
+    );
+  }
+
+  async findById(id: Types.ObjectId): Promise<ExpenseDocument> {
+    const expense = await this.expenseModel.findById(id);
+
+    if (expense === null) {
+      throw new NotFoundException("Expense not found.");
+    }
+
+    return expense;
   }
 
   async replaceProvisionalRates(): Promise<void> {
