@@ -22,6 +22,7 @@ describe("Subscriptions", () => {
   let app: INestApplication<App>;
   let connection: Connection;
   let entertainment: string;
+  let subscriptions: string;
 
   function validSubscription(overrides: object = {}) {
     return {
@@ -54,11 +55,14 @@ describe("Subscriptions", () => {
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
 
-    const category = await connection
-      .collection("categories")
-      .findOne({ name: "Entertainment" });
+    const categories = connection.collection("categories");
 
-    entertainment = String(category?._id);
+    entertainment = String(
+      (await categories.findOne({ name: "Entertainment" }))?._id,
+    );
+    subscriptions = String(
+      (await categories.findOne({ name: "Subscriptions" }))?._id,
+    );
   });
 
   afterEach(async () => {
@@ -156,6 +160,156 @@ describe("Subscriptions", () => {
         .get("/api/subscriptions")
         .expect(200)
         .expect([]);
+    });
+  });
+
+  describe("PATCH /api/subscriptions/:id", () => {
+    async function patch(id: string, body: object, status = 200) {
+      const response = await request(app.getHttpServer())
+        .patch(`/api/subscriptions/${id}`)
+        .send(body)
+        .expect(status);
+
+      return response.body as Record<string, unknown>;
+    }
+
+    it("changes only the fields sent", async () => {
+      const { id } = await create(validSubscription());
+
+      expect(await patch(String(id), { price: 1799 })).toEqual({
+        id,
+        name: "Netflix",
+        price: 1799,
+        currency: "EUR",
+        billingCycle: "monthly",
+        nextBillingDate: "2026-12-15",
+        categoryId: entertainment,
+      });
+    });
+
+    it("changes every field at once", async () => {
+      const { id } = await create(validSubscription());
+
+      expect(
+        await patch(String(id), {
+          name: "  Spotify  ",
+          price: 9900,
+          currency: "USD",
+          billingCycle: "yearly",
+          nextBillingDate: "2027-01-10",
+          categoryId: subscriptions,
+        }),
+      ).toEqual({
+        id,
+        name: "Spotify",
+        price: 9900,
+        currency: "USD",
+        billingCycle: "yearly",
+        nextBillingDate: "2027-01-10",
+        categoryId: subscriptions,
+      });
+    });
+
+    it("keeps the change when the subscriptions are listed", async () => {
+      const { id } = await create(validSubscription());
+
+      await patch(String(id), { name: "Disney+" });
+
+      const response = await request(app.getHttpServer())
+        .get("/api/subscriptions")
+        .expect(200);
+
+      expect(response.body).toEqual([
+        expect.objectContaining({ id, name: "Disney+" }),
+      ]);
+    });
+
+    it.each([
+      "name",
+      "price",
+      "currency",
+      "billingCycle",
+      "nextBillingDate",
+      "categoryId",
+    ])("responds 400 when %s is null", async (property) => {
+      const { id } = await create(validSubscription());
+      const { errors } = (await patch(
+        String(id),
+        { [property]: null },
+        400,
+      )) as { errors: { property: string }[] };
+
+      expect(errors.map((error) => error.property)).toEqual([property]);
+    });
+
+    it("responds 400 when a field is invalid", async () => {
+      const { id } = await create(validSubscription());
+      const { errors } = (await patch(
+        String(id),
+        { nextBillingDate: "2026-02-30" },
+        400,
+      )) as { errors: { property: string }[] };
+
+      expect(errors.map((error) => error.property)).toEqual([
+        "nextBillingDate",
+      ]);
+    });
+
+    it("responds 404 for an unknown subscription", async () => {
+      expect(await patch(UNKNOWN_ID, { price: 1799 }, 404)).toMatchObject({
+        message: "Subscription not found.",
+      });
+    });
+
+    it("responds 400 for an id that is not an id", async () => {
+      await patch("netflix", { price: 1799 }, 400);
+    });
+  });
+
+  describe("DELETE /api/subscriptions/:id", () => {
+    it("deletes the subscription and nothing else", async () => {
+      const { id } = await create(validSubscription({ name: "Netflix" }));
+
+      await create(validSubscription({ name: "Gym" }));
+
+      await request(app.getHttpServer())
+        .delete(`/api/subscriptions/${String(id)}`)
+        .expect(204)
+        .expect("");
+
+      const response = await request(app.getHttpServer())
+        .get("/api/subscriptions")
+        .expect(200);
+
+      expect(
+        (response.body as { name: string }[]).map(({ name }) => name),
+      ).toEqual(["Gym"]);
+    });
+
+    it("responds 404 for an unknown subscription, or one already deleted", async () => {
+      const { id } = await create(validSubscription());
+
+      await request(app.getHttpServer())
+        .delete(`/api/subscriptions/${String(id)}`)
+        .expect(204);
+
+      const response = await request(app.getHttpServer())
+        .delete(`/api/subscriptions/${String(id)}`)
+        .expect(404);
+
+      expect(response.body).toMatchObject({
+        message: "Subscription not found.",
+      });
+
+      await request(app.getHttpServer())
+        .delete(`/api/subscriptions/${UNKNOWN_ID}`)
+        .expect(404);
+    });
+
+    it("responds 400 for an id that is not an id", async () => {
+      await request(app.getHttpServer())
+        .delete("/api/subscriptions/netflix")
+        .expect(400);
     });
   });
 });

@@ -52,6 +52,7 @@ describe("API docs", () => {
       "/api/health",
       "/api/settings",
       "/api/subscriptions",
+      "/api/subscriptions/{id}",
       "/api/summary",
     ]);
   });
@@ -223,6 +224,24 @@ describe("API docs", () => {
             },
           },
         },
+      },
+    });
+    expect(document.paths["/api/subscriptions/{id}"]?.patch).toMatchObject({
+      tags: ["Subscriptions"],
+      summary: "Change a subscription",
+      requestBody: { content: schemaRef("UpdateSubscriptionRequest") },
+      responses: {
+        200: { content: schemaRef("SubscriptionResponse") },
+        400: { content: schemaRef("ErrorResponse") },
+        404: { content: schemaRef("ErrorResponse") },
+      },
+    });
+    expect(document.paths["/api/subscriptions/{id}"]?.delete).toMatchObject({
+      tags: ["Subscriptions"],
+      summary: "Delete a subscription",
+      responses: {
+        204: { description: "The subscription was deleted." },
+        404: { content: schemaRef("ErrorResponse") },
       },
     });
     expect(document.paths["/api/expenses"]?.post).toMatchObject({

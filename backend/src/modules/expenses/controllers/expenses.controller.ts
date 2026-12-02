@@ -68,7 +68,7 @@ export class ExpensesController {
   })
   @ApiBadRequestResponse({
     description:
-      "The body failed validation; `errors` lists every invalid property.",
+      "The body failed validation. errors lists every invalid property.",
     type: ErrorResponse,
   })
   async create(

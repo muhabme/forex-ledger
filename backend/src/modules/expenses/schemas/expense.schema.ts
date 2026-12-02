@@ -6,15 +6,14 @@ import { Category } from "@/modules/categories/schemas/category.schema.js";
 
 @Schema({ timestamps: true })
 export class Expense {
-  /** In the currency's minor units, e.g. 1250 for EUR 12.50. */
+  // In the currency's minor units, so 1250 is EUR 12.50
   @Prop({ type: Number, required: true })
   amount!: number;
 
-  /** ISO 4217 code, e.g. "EUR". */
   @Prop({ type: String, required: true })
   currency!: string;
 
-  /** The calendar day of the expense, stored as midnight UTC. */
+  // Stored as midnight UTC
   @Prop({ type: Date, required: true })
   date!: Date;
 
@@ -28,23 +27,22 @@ export class Expense {
   @Prop({ type: String })
   description?: string;
 
-  /** The home currency `homeAmount` is in. */
   @Prop({ type: String, required: true })
   homeCurrency!: string;
 
-  /** `amount` converted to the home currency, in its minor units. */
+  // amount converted to the home currency, in its minor units
   @Prop({ type: Number, required: true })
   homeAmount!: number;
 
-  /** Units of the home currency per one unit of `currency`, as published, e.g. "53.1234". */
+  // Units of the home currency per one unit of currency, as published
   @Prop({ type: String, required: true })
   rate!: string;
 
-  /** The day `rate` is from: the expense's date, or an earlier one for weekends and holidays. */
+  // Can be earlier than date, for weekends and holidays
   @Prop({ type: Date, required: true })
   rateDate!: Date;
 
-  /** True when Frankfurter was unreachable and an earlier saved rate stands in until it answers. */
+  // Frankfurter was unreachable and an earlier saved rate stands in
   @Prop({ type: Boolean, required: true, default: false })
   provisional!: boolean;
 }
