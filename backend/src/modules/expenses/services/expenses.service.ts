@@ -1,3 +1,4 @@
+import type { OnModuleInit } from "@nestjs/common";
 import {
   ConflictException,
   Injectable,
@@ -16,6 +17,7 @@ import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expen
 import type { UpdateExpenseRequest } from "@/modules/expenses/requests/update-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
+import type { ExchangeRate } from "@/modules/rates/services/rates.service.js";
 import { RatesService } from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
 
@@ -40,7 +42,7 @@ function toHomeAmount(
 }
 
 @Injectable()
-export class ExpensesService {
+export class ExpensesService implements OnModuleInit {
   private readonly logger = new Logger(ExpensesService.name);
 
   constructor(
@@ -48,6 +50,12 @@ export class ExpensesService {
     private readonly ratesService: RatesService,
     private readonly settingsService: SettingsService,
   ) {}
+
+  onModuleInit(): void {
+    this.settingsService.onHomeCurrencyChange((homeCurrency) =>
+      this.convertAllTo(homeCurrency),
+    );
+  }
 
   async create(request: CreateExpenseRequest): Promise<ExpenseDocument> {
     const { homeCurrency } = await this.settingsService.find();
@@ -66,7 +74,7 @@ export class ExpensesService {
       request.date,
     );
 
-    return this.expenseModel.create({
+    const expense = await this.expenseModel.create({
       amount: request.amount,
       currency: request.currency,
       date: toUtcDay(request.date),
@@ -83,6 +91,19 @@ export class ExpensesService {
       rateDate: toUtcDay(rateDate),
       provisional: isProvisional,
     });
+    const current = await this.settingsService.find();
+
+    // The home currency changed while the rate was looked up
+    if (
+      current.homeCurrency !== undefined &&
+      current.homeCurrency !== homeCurrency
+    ) {
+      await this.convertAllTo(current.homeCurrency);
+
+      return this.findById(expense._id);
+    }
+
+    return expense;
   }
 
   async findByMonth({
@@ -164,7 +185,69 @@ export class ExpensesService {
       expense.rate,
     );
 
-    return expense.save();
+    // Saves nothing if a home currency change converted it meanwhile
+    expense.$where = { homeCurrency: expense.homeCurrency };
+
+    try {
+      return await expense.save();
+    } catch (error) {
+      if (error instanceof mongoose.Error.DocumentNotFoundError) {
+        throw new ConflictException(
+          "The expense changed while saving. Try again.",
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  // All rates are fetched before anything is written, so a missing one
+  // changes nothing
+  async convertAllTo(homeCurrency: string): Promise<void> {
+    const expenses = await this.expenseModel.find({
+      homeCurrency: { $ne: homeCurrency },
+    });
+    const rates = new Map<string, ExchangeRate>();
+    const updates = [];
+
+    for (const expense of expenses) {
+      const day = fromUtcDay(expense.date);
+      const key = `${expense.currency}/${day}`;
+      let exchangeRate = rates.get(key);
+
+      if (exchangeRate === undefined) {
+        exchangeRate = await this.ratesService.getRate(
+          expense.currency,
+          homeCurrency,
+          day,
+        );
+        rates.set(key, exchangeRate);
+      }
+
+      updates.push({
+        updateOne: {
+          filter: { _id: expense._id },
+          update: {
+            $set: {
+              homeCurrency,
+              homeAmount: toHomeAmount(
+                expense.amount,
+                expense.currency,
+                homeCurrency,
+                exchangeRate.rate,
+              ),
+              rate: exchangeRate.rate,
+              rateDate: toUtcDay(exchangeRate.date),
+              provisional: exchangeRate.isProvisional,
+            },
+          },
+        },
+      });
+    }
+
+    if (updates.length > 0) {
+      await this.expenseModel.bulkWrite(updates);
+    }
   }
 
   async delete(id: Types.ObjectId): Promise<void> {
@@ -203,16 +286,23 @@ export class ExpensesService {
         return;
       }
 
-      expense.rate = exchangeRate.rate;
-      expense.rateDate = toUtcDay(exchangeRate.date);
-      expense.homeAmount = toHomeAmount(
-        expense.amount,
-        expense.currency,
-        expense.homeCurrency,
-        exchangeRate.rate,
+      // Matches nothing if the home currency changed since the expense was read
+      await this.expenseModel.updateOne(
+        { _id: expense._id, homeCurrency: expense.homeCurrency },
+        {
+          $set: {
+            rate: exchangeRate.rate,
+            rateDate: toUtcDay(exchangeRate.date),
+            homeAmount: toHomeAmount(
+              expense.amount,
+              expense.currency,
+              expense.homeCurrency,
+              exchangeRate.rate,
+            ),
+            provisional: false,
+          },
+        },
       );
-      expense.provisional = false;
-      await expense.save();
     }
   }
 }

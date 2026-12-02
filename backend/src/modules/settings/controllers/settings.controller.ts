@@ -3,7 +3,9 @@ import {
   ApiBadRequestResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 
 import { ErrorResponse } from "@/lib/responses/error.response.js";
@@ -27,10 +29,21 @@ export class SettingsController {
   }
 
   @Put()
-  @ApiOperation({ summary: "Set the home currency" })
+  @ApiOperation({
+    summary: "Set the home currency",
+    description: "Converts all expenses to the new currency.",
+  })
   @ApiOkResponse({ type: SettingsResponse })
   @ApiBadRequestResponse({
     description: "Unsupported currency",
+    type: ErrorResponse,
+  })
+  @ApiUnprocessableEntityResponse({
+    description: "No rate for one of the days, or an amount is too large",
+    type: ErrorResponse,
+  })
+  @ApiServiceUnavailableResponse({
+    description: "Frankfurter is down and no earlier rate is saved",
     type: ErrorResponse,
   })
   async update(
