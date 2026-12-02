@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 
 import { ExpensesController } from "@/modules/expenses/controllers/expenses.controller.js";
+import { ReplaceProvisionalRatesJob } from "@/modules/expenses/jobs/replace-provisional-rates.job.js";
 import {
   Expense,
   ExpenseSchema,
@@ -17,6 +18,6 @@ import { SettingsModule } from "@/modules/settings/settings.module.js";
     SettingsModule,
   ],
   controllers: [ExpensesController],
-  providers: [ExpensesService],
+  providers: [ExpensesService, ReplaceProvisionalRatesJob],
 })
 export class ExpensesModule {}

@@ -68,7 +68,8 @@ export class ExpenseResponse extends BaseResponse {
   rateDate!: string;
 
   @ApiProperty({
-    description: "An earlier rate was used because Frankfurter was down.",
+    description:
+      "An earlier rate was used because Frankfurter was down, replaced later.",
     example: false,
   })
   @Expose()

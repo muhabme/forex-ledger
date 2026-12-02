@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import type { ConfigType } from "@nestjs/config";
 import { ConfigModule } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
+import { ScheduleModule } from "@nestjs/schedule";
 
 import { appConfig } from "@/config/app.config.js";
 import { databaseConfig } from "@/config/database.config.js";
@@ -26,6 +27,7 @@ import { SettingsModule } from "@/modules/settings/settings.module.js";
         uri: database.uri,
       }),
     }),
+    ScheduleModule.forRoot(),
     HealthCheckModule,
     CategoriesModule,
     CurrenciesModule,
