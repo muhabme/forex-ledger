@@ -13,6 +13,7 @@ import { CurrenciesModule } from "@/modules/currencies/currencies.module.js";
 import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { HealthCheckModule } from "@/modules/health-check/health-check.module.js";
 import { SettingsModule } from "@/modules/settings/settings.module.js";
+import { SubscriptionsModule } from "@/modules/subscriptions/subscriptions.module.js";
 import { SummaryModule } from "@/modules/summary/summary.module.js";
 
 @Module({
@@ -34,6 +35,7 @@ import { SummaryModule } from "@/modules/summary/summary.module.js";
     CurrenciesModule,
     ExpensesModule,
     SettingsModule,
+    SubscriptionsModule,
     SummaryModule,
   ],
   providers: [ExistsRule],

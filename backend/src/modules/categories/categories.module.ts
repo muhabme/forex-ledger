@@ -11,12 +11,17 @@ import {
   Expense,
   ExpenseSchema,
 } from "@/modules/expenses/schemas/expense.schema.js";
+import {
+  Subscription,
+  SubscriptionSchema,
+} from "@/modules/subscriptions/schemas/subscription.schema.js";
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Category.name, schema: CategorySchema },
       { name: Expense.name, schema: ExpenseSchema },
+      { name: Subscription.name, schema: SubscriptionSchema },
     ]),
   ],
   controllers: [CategoriesController],

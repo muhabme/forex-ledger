@@ -1,16 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsInt,
-  IsISO8601,
   IsOptional,
   IsPositive,
   IsString,
-  Matches,
   Max,
   MaxLength,
 } from "class-validator";
 
 import { Exists } from "@/lib/rules/exists.rule.js";
+import { IsDay } from "@/lib/rules/is-day.rule.js";
 import { IsNotFutureDate } from "@/lib/rules/is-not-future-date.rule.js";
 import { IsSupportedCurrency } from "@/lib/rules/is-supported-currency.rule.js";
 import { Category } from "@/modules/categories/schemas/category.schema.js";
@@ -39,8 +38,7 @@ export class CreateExpenseRequest {
     example: "2026-11-20",
     format: "date",
   })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "date must be YYYY-MM-DD" })
-  @IsISO8601({ strict: true }, { message: "date must be a real day" })
+  @IsDay()
   @IsNotFutureDate()
   date!: string;
 

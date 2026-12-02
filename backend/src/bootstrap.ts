@@ -27,7 +27,7 @@ export function configureApp(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle("ForexLedger API")
     .setDescription(
-      "A single-user ledger for expenses in any currency. Amounts are integers in the currency's minor units, so EUR 12.50 is 1250.",
+      "A single-user ledger for expenses and subscriptions in any currency. Amounts are integers in the currency's minor units, so EUR 12.50 is 1250.",
     )
     .build();
 
