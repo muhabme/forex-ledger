@@ -9,3 +9,12 @@ export function toUtcDay(day: string): Date {
 export function fromUtcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+export function monthRange(month: string): { start: Date; end: Date } {
+  const start = toUtcDay(`${month}-01`);
+  const end = new Date(start);
+
+  end.setUTCMonth(end.getUTCMonth() + 1);
+
+  return { start, end };
+}

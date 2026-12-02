@@ -1,12 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, Matches } from "class-validator";
+import { IsOptional } from "class-validator";
 
 import { Exists } from "@/lib/rules/exists.rule.js";
+import { IsMonth } from "@/lib/rules/is-month.rule.js";
 import { Category } from "@/modules/categories/schemas/category.schema.js";
 
 export class ListExpensesRequest {
   @ApiProperty({ description: "The month as YYYY-MM.", example: "2026-11" })
-  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: "month must be YYYY-MM" })
+  @IsMonth()
   month!: string;
 
   @ApiPropertyOptional({
