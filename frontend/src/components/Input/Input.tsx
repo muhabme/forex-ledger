@@ -6,13 +6,13 @@ import { cn } from "@/lib/cn.ts";
 
 export type InputProps = Omit<ComponentProps<"input">, "children"> &
   Pick<FieldProps, "label" | "hint" | "error"> & {
-    /** Shown inside the right edge of the field, e.g. a unit or currency code. */
+    // Shown inside the field's right edge, like a unit or currency code
     suffix?: ReactNode;
-    /** Classes for the wrapper around the label, input, hint and error. */
+    // Classes for the wrapper around the label, input, hint and error
     fieldClassName?: string;
   };
 
-/** A labelled text input. Every native input prop (and `ref`) goes to the `<input>`. */
+// A labelled text input. Every native input prop (and ref) goes to the <input>
 export function Input({
   id,
   label,

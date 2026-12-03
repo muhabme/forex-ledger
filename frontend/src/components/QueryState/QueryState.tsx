@@ -8,7 +8,7 @@ interface QueryStateProps<TData> {
   children: (data: TData) => ReactNode;
 }
 
-/** Shows the loading or error message for a query, or renders its data once it has loaded. */
+// Shows the query's loading or error message, or renders its data once loaded
 export function QueryState<TData>({
   query,
   loading,

@@ -13,13 +13,14 @@ export interface SelectOption {
 export type SelectProps = Omit<ComponentProps<"select">, "children"> &
   Pick<FieldProps, "label" | "hint" | "error"> & {
     options: readonly SelectOption[];
-    /** A first, unselectable option shown while the value is "". */
+    // A first option that can't be chosen, shown while the value is ""
     placeholder?: string;
-    /** Classes for the wrapper around the label, select, hint and error. */
+    // Classes for the wrapper around the label, select, hint and error
     fieldClassName?: string;
   };
 
-/** A labelled native dropdown. Every native select prop (and `ref`) goes to the `<select>`. */
+// A labelled native dropdown. Every native select prop (and ref) goes to the
+// <select>
 export function Select({
   id,
   label,

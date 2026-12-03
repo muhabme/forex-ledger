@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AppRoutes } from "./AppRoutes.tsx";
+
+function renderAt(path: string) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("AppRoutes", () => {
+  beforeEach(() => {
+    // The pages' data isn't what these tests are about, so requests never answer
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["/", "/nowhere"])("sends %s to the expenses", async (path) => {
+    renderAt(path);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Expenses" }),
+    ).toBeDefined();
+  });
+
+  it("shows the add expense page", async () => {
+    renderAt("/expenses/new");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Add expense" }),
+    ).toBeDefined();
+  });
+
+  it("marks the current page in the navigation", async () => {
+    renderAt("/expenses");
+
+    const link = await screen.findByRole("link", { name: "Expenses" });
+
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+});

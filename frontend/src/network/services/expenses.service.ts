@@ -31,3 +31,8 @@ export async function createExpense(
 ): Promise<Expense> {
   return (await apiClient.post("/expenses", request)) as Expense;
 }
+
+// A month's expenses (YYYY-MM), newest first
+export async function fetchExpenses(month: string): Promise<Expense[]> {
+  return (await apiClient.get(`/expenses?month=${month}`)) as Expense[];
+}

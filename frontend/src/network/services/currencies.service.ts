@@ -3,7 +3,7 @@ import { apiClient } from "@/network/client/api-client.ts";
 export interface Currency {
   code: string;
   name: string;
-  /** Digits after the decimal point. */
+  // Digits after the decimal point
   decimals: number;
 }
 
