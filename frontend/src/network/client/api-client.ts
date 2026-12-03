@@ -1,6 +1,6 @@
 const API_PREFIX = "/api";
 
-type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -83,11 +83,13 @@ async function request(
 const apiGet = (path: string) => request("GET", path);
 const apiPost = (path: string, body: unknown) => request("POST", path, body);
 const apiPut = (path: string, body: unknown) => request("PUT", path, body);
+const apiPatch = (path: string, body: unknown) => request("PATCH", path, body);
 const apiDelete = (path: string) => request("DELETE", path);
 
 export const apiClient = {
   get: apiGet,
   post: apiPost,
   put: apiPut,
+  patch: apiPatch,
   delete: apiDelete,
 };

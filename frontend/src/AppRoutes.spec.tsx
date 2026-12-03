@@ -43,6 +43,14 @@ describe("AppRoutes", () => {
     ).toBeDefined();
   });
 
+  it("shows the edit expense page", async () => {
+    renderAt("/expenses/e1/edit");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Edit expense" }),
+    ).toBeDefined();
+  });
+
   it("marks the current page in the navigation", async () => {
     renderAt("/expenses");
 

@@ -196,6 +196,19 @@ describe("ExpensesPage", () => {
     ).toBe(true);
   });
 
+  it("links each expense to its edit page", async () => {
+    stubApi();
+
+    renderPage("/expenses?month=2026-11");
+
+    expect(
+      (await screen.findByRole("link", { name: "Lunch" })).getAttribute("href"),
+    ).toBe("/expenses/e1/edit");
+    expect(
+      screen.getByRole("link", { name: "Netflix" }).getAttribute("href"),
+    ).toBe("/expenses/e2/edit");
+  });
+
   it("links to the add expense page", async () => {
     stubApi();
 

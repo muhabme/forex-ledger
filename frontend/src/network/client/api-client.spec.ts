@@ -31,6 +31,7 @@ describe("apiClient", () => {
   describe.each([
     ["post", "POST", apiClient.post],
     ["put", "PUT", apiClient.put],
+    ["patch", "PATCH", apiClient.patch],
   ] as const)("%s", (_name, method, send) => {
     it("sends the body as JSON and returns the JSON response", async () => {
       const fetchMock = stubFetch(Response.json({ id: "1" }));

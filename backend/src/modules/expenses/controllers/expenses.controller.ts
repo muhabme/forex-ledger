@@ -57,6 +57,24 @@ export class ExpensesController {
     return expenses.map((expense) => ExpenseResponse.from(expense));
   }
 
+  @Get(":id")
+  @ApiOperation({ summary: "Get an expense" })
+  @ApiParam({ name: "id", description: "The expense's id." })
+  @ApiOkResponse({ description: "The expense.", type: ExpenseResponse })
+  @ApiBadRequestResponse({
+    description: "The id is invalid.",
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse({
+    description: "No expense has this id.",
+    type: ErrorResponse,
+  })
+  async findById(
+    @Param("id", ParseObjectIdPipe) id: Types.ObjectId,
+  ): Promise<ExpenseResponse> {
+    return ExpenseResponse.from(await this.expensesService.findById(id));
+  }
+
   @Post()
   @ApiOperation({
     summary: "Record an expense",

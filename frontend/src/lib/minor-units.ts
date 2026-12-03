@@ -5,3 +5,14 @@ import { roundAmount } from "@/lib/round-amount.ts";
 export function toMinorUnits(amount: string, decimals: number): number {
   return Number(roundAmount(amount, decimals).replace(".", ""));
 }
+
+// The API's minor units as the amount field shows them, so 1250 EUR is "12.50"
+export function fromMinorUnits(amount: number, decimals: number): string {
+  if (decimals === 0) {
+    return String(amount);
+  }
+
+  const digits = String(amount).padStart(decimals + 1, "0");
+
+  return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
+}

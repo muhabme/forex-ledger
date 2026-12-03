@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AddExpenseForm } from "./AddExpenseForm.tsx";
+import type { Expense } from "@/network/services/expenses.service.ts";
+
+import { ExpenseForm } from "./ExpenseForm.tsx";
 
 const CURRENCIES = [
   { code: "EUR", name: "Euro", decimals: 2 },
@@ -16,13 +18,28 @@ const CATEGORIES = [
   { id: "c2", name: "Travel" },
 ];
 
-// Answers GET /api/currencies and GET /api/categories, and POST /api/expenses
-// with the given response
+const LUNCH: Expense = {
+  id: "e1",
+  amount: 980,
+  currency: "JPY",
+  date: "2026-11-20",
+  categoryId: "c1",
+  description: "Lunch",
+  subscriptionId: null,
+  homeCurrency: "EUR",
+  homeAmount: 600,
+  rate: "0.0061",
+  rateDate: "2026-11-20",
+  provisional: false,
+};
+
+// Answers GET /api/currencies and GET /api/categories, and a save (POST or
+// PATCH) with the given response
 function stubApi(
   saved: () => Response = () => Response.json({}, { status: 201 }),
 ) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
-    if (init?.method === "POST") {
+    if (init?.method === "POST" || init?.method === "PATCH") {
       return Promise.resolve(saved());
     }
 
@@ -36,13 +53,21 @@ function stubApi(
   return fetch;
 }
 
-function posted(fetch: ReturnType<typeof stubApi>): unknown[] {
+// The URL and body of each request with this method
+function sent(
+  fetch: ReturnType<typeof stubApi>,
+  method: string,
+): [string, unknown][] {
   return fetch.mock.calls
-    .filter(([, init]) => init?.method === "POST")
-    .map(([, init]) => JSON.parse(init?.body as string) as unknown);
+    .filter(([, init]) => init?.method === method)
+    .map(([url, init]) => [url, JSON.parse(init?.body as string) as unknown]);
 }
 
-function renderForm() {
+function posted(fetch: ReturnType<typeof stubApi>): unknown[] {
+  return sent(fetch, "POST").map(([, body]) => body);
+}
+
+function renderForm(props: Parameters<typeof ExpenseForm>[0] = {}) {
   render(
     // No retries in tests: a failed request should show its error immediately
     <QueryClientProvider
@@ -50,7 +75,7 @@ function renderForm() {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <AddExpenseForm />
+      <ExpenseForm {...props} />
     </QueryClientProvider>,
   );
 }
@@ -65,11 +90,11 @@ async function fill(values: Record<string, string>) {
   }
 }
 
-function save() {
-  fireEvent.click(screen.getByRole("button", { name: "Save expense" }));
+function save(name = "Save expense") {
+  fireEvent.click(screen.getByRole("button", { name }));
 }
 
-describe("AddExpenseForm", () => {
+describe("ExpenseForm", () => {
   beforeEach(() => {
     stubApi();
   });
@@ -297,5 +322,88 @@ describe("AddExpenseForm", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not load categories.",
     );
+  });
+  describe("editing", () => {
+    it("starts with the expense's fields", async () => {
+      renderForm({ expense: LUNCH });
+
+      expect((await findField("Currency")).value).toBe("JPY");
+      expect((await findField("Amount")).value).toBe("980");
+      expect((await findField("Date")).value).toBe("2026-11-20");
+      expect((await findField("Category")).value).toBe("c1");
+      expect((await findField("Description")).value).toBe("Lunch");
+      expect(screen.getByRole("form", { name: "Edit expense" })).toBeDefined();
+    });
+
+    it("shows the amount with the currency's decimals", async () => {
+      renderForm({ expense: { ...LUNCH, amount: 1250, currency: "EUR" } });
+
+      expect((await findField("Amount")).value).toBe("12.50");
+    });
+
+    it("saves every field and hands back the saved expense", async () => {
+      const saved = { ...LUNCH, amount: 1500 };
+      const fetch = stubApi(() => Response.json(saved));
+      const onSaved = vi.fn();
+
+      renderForm({ expense: LUNCH, onSaved });
+      await fill({ Amount: "1500" });
+      save("Save changes");
+
+      await vi.waitFor(() => {
+        expect(onSaved).toHaveBeenCalledWith(saved);
+      });
+      expect(sent(fetch, "PATCH")).toEqual([
+        [
+          "/api/expenses/e1",
+          {
+            amount: 1500,
+            currency: "JPY",
+            date: "2026-11-20",
+            categoryId: "c1",
+            description: "Lunch",
+          },
+        ],
+      ]);
+      expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("removes a description that was cleared", async () => {
+      const fetch = stubApi(() => Response.json(LUNCH));
+
+      renderForm({ expense: LUNCH });
+      await fill({ Description: " " });
+      save("Save changes");
+
+      await vi.waitFor(() => {
+        expect(sent(fetch, "PATCH")).toHaveLength(1);
+      });
+      expect(sent(fetch, "PATCH")[0]).toEqual([
+        "/api/expenses/e1",
+        expect.objectContaining({ description: null }),
+      ]);
+    });
+
+    it("shows the back end's message when the new date clashes", async () => {
+      stubApi(() =>
+        Response.json(
+          {
+            status: 409,
+            exception: "CONFLICT_EXCEPTION",
+            message: "This subscription already has a charge on that day.",
+            errors: null,
+          },
+          { status: 409 },
+        ),
+      );
+
+      renderForm({ expense: { ...LUNCH, subscriptionId: "s1" } });
+      await fill({ Date: "2026-11-21" });
+      save("Save changes");
+
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "This subscription already has a charge on that day.",
+      );
+    });
   });
 });

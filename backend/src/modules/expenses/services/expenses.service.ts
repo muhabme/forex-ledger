@@ -100,17 +100,23 @@ export class ExpensesService implements OnModuleInit, OnApplicationBootstrap {
     );
   }
 
+  async findById(id: Types.ObjectId): Promise<ExpenseDocument> {
+    const expense = await this.expenseModel.findById(id);
+
+    if (expense === null) {
+      throw new NotFoundException("Expense not found.");
+    }
+
+    return expense;
+  }
+
   // A new date or currency gets a new rate, and the converted amount is always
   // recalculated
   async update(
     id: Types.ObjectId,
     request: UpdateExpenseRequest,
   ): Promise<ExpenseDocument> {
-    const expense = await this.expenseModel.findById(id);
-
-    if (expense === null) {
-      throw new NotFoundException("Expense not found.");
-    }
+    const expense = await this.findById(id);
 
     if (request.amount !== undefined) {
       expense.amount = request.amount;

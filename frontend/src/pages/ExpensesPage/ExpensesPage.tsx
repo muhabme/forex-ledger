@@ -133,16 +133,22 @@ function ExpenseList({
 
       <ul
         aria-label={`Expenses in ${formatMonth(month)}`}
-        className="divide-y divide-border rounded-control border border-border bg-surface shadow-card"
+        className="divide-y divide-border overflow-hidden rounded-control border border-border bg-surface shadow-card"
       >
         {expenses.map((expense) => (
           <li
             key={expense.id}
-            className="flex items-start justify-between gap-4 px-5 py-4"
+            // The title's link covers the whole row, and the row shows its focus
+            className="relative flex items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-background has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-secondary"
           >
             <div className="min-w-0">
               <p className="truncate font-semibold">
-                {expense.description ?? categoryName(expense.categoryId)}
+                <Link
+                  to={`/expenses/${expense.id}/edit`}
+                  className="outline-none after:absolute after:inset-0"
+                >
+                  {expense.description ?? categoryName(expense.categoryId)}
+                </Link>
               </p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                 <span>{formatDay(expense.date)}</span>

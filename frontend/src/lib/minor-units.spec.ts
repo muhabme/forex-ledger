@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toMinorUnits } from "./minor-units.ts";
+import { fromMinorUnits, toMinorUnits } from "./minor-units.ts";
 
 describe("toMinorUnits", () => {
   it.each([
@@ -16,5 +16,19 @@ describe("toMinorUnits", () => {
     ["", 2, 0],
   ])("turns %j with %i decimals into %i", (typed, decimals, expected) => {
     expect(toMinorUnits(typed, decimals)).toBe(expected);
+  });
+});
+
+describe("fromMinorUnits", () => {
+  it.each([
+    // [minor units, decimals, expected]
+    [1250, 2, "12.50"],
+    [1, 2, "0.01"],
+    [50, 2, "0.50"],
+    [980, 0, "980"],
+    [1234, 3, "1.234"],
+    [5, 3, "0.005"],
+  ])("turns %i with %i decimals into %j", (amount, decimals, expected) => {
+    expect(fromMinorUnits(amount, decimals)).toBe(expected);
   });
 });
