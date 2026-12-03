@@ -1,9 +1,15 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
+import { plainToInstance } from "class-transformer";
 import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
-import { toUtcDay } from "@/lib/helpers/utc-day.js";
+import { isDuplicateKeyError } from "@/lib/helpers/is-duplicate-key-error.js";
+import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
+import { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
+import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
+import { SettingsService } from "@/modules/settings/services/settings.service.js";
+import { nextBillingDate } from "@/modules/subscriptions/helpers/next-billing-date.js";
 import type { CreateSubscriptionRequest } from "@/modules/subscriptions/requests/create-subscription.request.js";
 import type { UpdateSubscriptionRequest } from "@/modules/subscriptions/requests/update-subscription.request.js";
 import type { SubscriptionDocument } from "@/modules/subscriptions/schemas/subscription.schema.js";
@@ -11,22 +17,30 @@ import { Subscription } from "@/modules/subscriptions/schemas/subscription.schem
 
 @Injectable()
 export class SubscriptionsService {
+  private readonly logger = new Logger(SubscriptionsService.name);
+
   constructor(
     @InjectModel(Subscription.name)
     private readonly subscriptionModel: Model<Subscription>,
+    private readonly expensesService: ExpensesService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   async create(
     request: CreateSubscriptionRequest,
   ): Promise<SubscriptionDocument> {
-    return this.subscriptionModel.create({
+    const nextBillingDate = toUtcDay(request.nextBillingDate);
+    const subscription = await this.subscriptionModel.create({
       name: request.name,
       price: request.price,
       currency: request.currency,
       billingCycle: request.billingCycle,
-      nextBillingDate: toUtcDay(request.nextBillingDate),
+      nextBillingDate,
+      anchorDay: nextBillingDate.getUTCDate(),
       category: new mongoose.Types.ObjectId(request.categoryId),
     });
+
+    return this.chargeDue(subscription);
   }
 
   // The next one due first
@@ -58,17 +72,19 @@ export class SubscriptionsService {
 
     if (request.billingCycle !== undefined) {
       subscription.billingCycle = request.billingCycle;
+      subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }
 
     if (request.nextBillingDate !== undefined) {
       subscription.nextBillingDate = toUtcDay(request.nextBillingDate);
+      subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }
 
     if (request.categoryId !== undefined) {
       subscription.category = new mongoose.Types.ObjectId(request.categoryId);
     }
 
-    return subscription.save();
+    return this.chargeDue(await subscription.save());
   }
 
   async delete(id: Types.ObjectId): Promise<void> {
@@ -77,5 +93,54 @@ export class SubscriptionsService {
     if (deleted === null) {
       throw new NotFoundException("Subscription not found.");
     }
+  }
+
+  // Records every charge up to today as an expense, oldest first, moving
+  // nextBillingDate past each one. A deleted charge is never made again because
+  // the date has already moved on. A charge that fails stays due for next time
+  private async chargeDue(
+    subscription: SubscriptionDocument,
+  ): Promise<SubscriptionDocument> {
+    const { homeCurrency } = await this.settingsService.find();
+
+    // Charges wait until there is a home currency to convert them to
+    if (homeCurrency === undefined) {
+      return subscription;
+    }
+
+    const today = toUtcDay(fromUtcDay(new Date()));
+
+    while (subscription.nextBillingDate <= today) {
+      try {
+        await this.expensesService.create(
+          plainToInstance(CreateExpenseRequest, {
+            amount: subscription.price,
+            currency: subscription.currency,
+            date: fromUtcDay(subscription.nextBillingDate),
+            categoryId: String(subscription.category),
+            description: subscription.name,
+          }),
+          subscription._id,
+        );
+      } catch (error) {
+        // Another run already charged this day
+        if (!isDuplicateKeyError(error)) {
+          this.logger.warn(
+            `Subscription ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+
+          return subscription;
+        }
+      }
+
+      subscription.nextBillingDate = nextBillingDate(
+        subscription.nextBillingDate,
+        subscription.billingCycle,
+        subscription.anchorDay,
+      );
+      await subscription.save();
+    }
+
+    return subscription;
   }
 }

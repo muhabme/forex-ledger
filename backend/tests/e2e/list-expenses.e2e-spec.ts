@@ -92,6 +92,7 @@ describe("GET /api/expenses", () => {
       date: "2026-12-01",
       categoryId: groceries,
       description: "First day of December",
+      subscriptionId: null,
       homeCurrency: "EUR",
       homeAmount: 500,
       rate: "1",

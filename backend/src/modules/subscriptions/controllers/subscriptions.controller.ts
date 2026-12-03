@@ -51,7 +51,11 @@ export class SubscriptionsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Add a subscription" })
+  @ApiOperation({
+    summary: "Add a subscription",
+    description:
+      "Charges due today or earlier are recorded as expenses right away, and nextBillingDate moves past them. If a charge can't be recorded yet (no home currency, no rate) the subscription is still saved and the charge stays due.",
+  })
   @ApiCreatedResponse({
     description: "The new subscription.",
     type: SubscriptionResponse,
@@ -72,7 +76,8 @@ export class SubscriptionsController {
   @Patch(":id")
   @ApiOperation({
     summary: "Change a subscription",
-    description: "Only the fields sent change.",
+    description:
+      "Only the fields sent change. Charges that are now due are recorded as expenses, like when adding one.",
   })
   @ApiParam({ name: "id", description: "The subscription's id." })
   @ApiOkResponse({
@@ -98,7 +103,10 @@ export class SubscriptionsController {
 
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Delete a subscription" })
+  @ApiOperation({
+    summary: "Delete a subscription",
+    description: "Expenses its charges already created are kept.",
+  })
   @ApiParam({ name: "id", description: "The subscription's id." })
   @ApiNoContentResponse({ description: "The subscription was deleted." })
   @ApiBadRequestResponse({

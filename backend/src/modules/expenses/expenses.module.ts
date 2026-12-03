@@ -19,5 +19,6 @@ import { SettingsModule } from "@/modules/settings/settings.module.js";
   ],
   controllers: [ExpensesController],
   providers: [ExpensesService, ReplaceProvisionalRatesJob],
+  exports: [ExpensesService],
 })
 export class ExpensesModule {}

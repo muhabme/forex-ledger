@@ -13,6 +13,7 @@ import {
 import { ParseObjectIdPipe } from "@nestjs/mongoose";
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -93,6 +94,11 @@ export class ExpensesController {
   })
   @ApiNotFoundResponse({
     description: "No expense has this id.",
+    type: ErrorResponse,
+  })
+  @ApiConflictResponse({
+    description:
+      "The expense is a subscription's charge, and the new date already has another charge of it.",
     type: ErrorResponse,
   })
   @ApiServiceUnavailableResponse({

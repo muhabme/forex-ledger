@@ -18,6 +18,8 @@ import { configureApp } from "@/bootstrap.js";
 
 const UNKNOWN_ID = "6745a1c2e4b0a1b2c3d4e5f6";
 
+// No home currency is set in this file, so nothing is ever charged and dates
+// come back as sent. Charging is tested in charge-subscriptions.e2e-spec.ts
 describe("Subscriptions", () => {
   let app: INestApplication<App>;
   let connection: Connection;
@@ -95,7 +97,7 @@ describe("Subscriptions", () => {
       },
     );
 
-    it("accepts a next billing date in the past, so missed charges can be caught up", async () => {
+    it("accepts a next billing date in the past", async () => {
       expect(
         await create(validSubscription({ nextBillingDate: "2026-01-31" })),
       ).toMatchObject({ nextBillingDate: "2026-01-31" });

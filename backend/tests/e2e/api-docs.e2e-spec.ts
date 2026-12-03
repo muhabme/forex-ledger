@@ -181,6 +181,7 @@ describe("API docs", () => {
         200: { content: schemaRef("ExpenseResponse") },
         400: { content: schemaRef("ErrorResponse") },
         404: { content: schemaRef("ErrorResponse") },
+        409: { content: schemaRef("ErrorResponse") },
         503: { content: schemaRef("ErrorResponse") },
       },
     });

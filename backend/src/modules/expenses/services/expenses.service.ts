@@ -1,4 +1,4 @@
-import type { OnModuleInit } from "@nestjs/common";
+import type { OnApplicationBootstrap, OnModuleInit } from "@nestjs/common";
 import {
   ConflictException,
   Injectable,
@@ -10,6 +10,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
+import { isDuplicateKeyError } from "@/lib/helpers/is-duplicate-key-error.js";
 import { fromUtcDay, monthRange, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
@@ -22,7 +23,7 @@ import { RatesService } from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
 
 @Injectable()
-export class ExpensesService implements OnModuleInit {
+export class ExpensesService implements OnModuleInit, OnApplicationBootstrap {
   private readonly logger = new Logger(ExpensesService.name);
 
   constructor(
@@ -37,8 +38,17 @@ export class ExpensesService implements OnModuleInit {
     );
   }
 
-  // Converts the amount to the home currency at the rate of the expense's date
-  async create(request: CreateExpenseRequest): Promise<ExpenseDocument> {
+  // Wait for the unique (subscription, date) index
+  async onApplicationBootstrap(): Promise<void> {
+    await this.expenseModel.init();
+  }
+
+  // Converts the amount to the home currency at the rate of the expense's date.
+  // subscription is set when a subscription's charge creates the expense
+  async create(
+    request: CreateExpenseRequest,
+    subscription?: Types.ObjectId,
+  ): Promise<ExpenseDocument> {
     const { homeCurrency } = await this.settingsService.find();
 
     if (homeCurrency === undefined) {
@@ -61,6 +71,7 @@ export class ExpensesService implements OnModuleInit {
       date: toUtcDay(request.date),
       category: new mongoose.Types.ObjectId(request.categoryId),
       description: request.description,
+      subscription,
       homeCurrency,
       homeAmount: convert(request.amount, request.currency, homeCurrency, rate),
       rate,
@@ -141,7 +152,17 @@ export class ExpensesService implements OnModuleInit {
       expense.rate,
     );
 
-    return expense.save();
+    try {
+      return await expense.save();
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        throw new ConflictException(
+          "This subscription already has a charge on that day.",
+        );
+      }
+
+      throw error;
+    }
   }
 
   // Gets every rate before writing anything, so one missing rate leaves all

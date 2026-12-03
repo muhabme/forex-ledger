@@ -3,6 +3,7 @@ import type { HydratedDocument, Types } from "mongoose";
 import mongoose from "mongoose";
 
 import { Category } from "@/modules/categories/schemas/category.schema.js";
+import { Subscription } from "@/modules/subscriptions/schemas/subscription.schema.js";
 
 @Schema({ timestamps: true })
 export class Expense {
@@ -27,6 +28,10 @@ export class Expense {
   @Prop({ type: String })
   description?: string;
 
+  // Set on the expenses a subscription's charges create
+  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: Subscription.name })
+  subscription?: Types.ObjectId;
+
   @Prop({ type: String, required: true })
   homeCurrency!: string;
 
@@ -50,3 +55,13 @@ export class Expense {
 export type ExpenseDocument = HydratedDocument<Expense>;
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
+
+// A subscription is charged once per billing day, even if two charging runs
+// overlap
+ExpenseSchema.index(
+  { subscription: 1, date: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { subscription: { $exists: true } },
+  },
+);

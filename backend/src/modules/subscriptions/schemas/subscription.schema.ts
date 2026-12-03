@@ -24,6 +24,11 @@ export class Subscription {
   @Prop({ type: Date, required: true })
   nextBillingDate!: Date;
 
+  // The day of the month monthly and yearly charges fall on, taken from
+  // nextBillingDate whenever the user sets it or the billing cycle
+  @Prop({ type: Number, required: true, min: 1, max: 31 })
+  anchorDay!: number;
+
   // The category its charges are filed under
   @Prop({
     type: mongoose.Schema.Types.ObjectId,

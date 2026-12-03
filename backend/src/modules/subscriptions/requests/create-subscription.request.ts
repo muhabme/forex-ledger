@@ -48,7 +48,7 @@ export class CreateSubscriptionRequest {
 
   @ApiProperty({
     description:
-      "The day of the next charge as YYYY-MM-DD. A past day means the charges since then are caught up.",
+      "The day of the next charge as YYYY-MM-DD. Monthly and yearly charges stay on this day of the month, or the last day of shorter months.",
     example: "2026-12-15",
     format: "date",
   })

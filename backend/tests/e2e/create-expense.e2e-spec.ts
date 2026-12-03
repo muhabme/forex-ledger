@@ -91,6 +91,7 @@ describe("POST /api/expenses", () => {
       date: "2026-11-20",
       categoryId: groceries,
       description: "Lunch",
+      subscriptionId: null,
       homeCurrency: "EGP",
       // 12.50 EUR × 53.1234 = 664.0425 EGP -> 664.04
       homeAmount: 66404,
