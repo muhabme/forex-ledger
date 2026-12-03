@@ -14,7 +14,7 @@ function toConstantCase(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
 }
 
-/** Turns every thrown exception into an ErrorResponse body. */
+// Turns every thrown exception into an ErrorResponse body
 @Catch()
 export class ExceptionFilter implements NestExceptionFilter {
   private readonly logger = new Logger(ExceptionFilter.name);
@@ -27,7 +27,7 @@ export class ExceptionFilter implements NestExceptionFilter {
 
   private format(exception: unknown): ErrorResponse {
     if (!(exception instanceof HttpException)) {
-      // Unexpected errors are logged in full but never sent to the client.
+      // Unexpected errors are logged in full but never sent to the client
       this.logger.error(exception);
 
       return ErrorResponse.from({
@@ -49,7 +49,7 @@ export class ExceptionFilter implements NestExceptionFilter {
     });
   }
 
-  // The message given when the exception was thrown, e.g. new NotFoundException("Expense not found").
+  // The message the exception was thrown with
   private messageOf(exception: HttpException): string | undefined {
     const body = exception.getResponse();
 

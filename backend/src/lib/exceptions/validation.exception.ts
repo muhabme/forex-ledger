@@ -6,7 +6,7 @@ export interface FieldError {
   constraints: Record<string, string>;
 }
 
-/** Thrown by the global ValidationPipe when a request fails its class-validator rules. */
+// Thrown by the global ValidationPipe when a request fails its rules
 export class ValidationException extends BadRequestException {
   readonly errors: FieldError[];
 

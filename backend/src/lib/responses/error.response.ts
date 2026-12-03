@@ -17,7 +17,7 @@ export class FieldErrorResponse extends BaseResponse {
   constraints!: Record<string, string>;
 }
 
-/** The body of every error response the API sends. */
+// The body of every error response the API sends
 export class ErrorResponse extends BaseResponse {
   @ApiProperty({ description: "The HTTP status code.", example: 400 })
   @Expose()

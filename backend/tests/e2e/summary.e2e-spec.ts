@@ -15,6 +15,7 @@ describe("GET /api/summary", () => {
   let app: INestApplication<App>;
   let connection: Connection;
   const categoryIds: Record<string, string> = {};
+  const subscriptionIds: Record<string, string> = {};
   // Stands in for Frankfurter so the tests never reach the network
   const fetchRate = jest.fn<FrankfurterClient["fetchRate"]>();
 
@@ -28,6 +29,28 @@ describe("GET /api/summary", () => {
       .post("/api/expenses")
       .send({ amount, currency, date, categoryId: categoryIds[category] })
       .expect(201);
+  }
+
+  async function subscribe(
+    name: string,
+    price: number,
+    currency: string,
+    category: string,
+  ): Promise<string> {
+    // Charged on the 15th of every month from November 2026 up to today
+    const response = await request(app.getHttpServer())
+      .post("/api/subscriptions")
+      .send({
+        name,
+        price,
+        currency,
+        billingCycle: "monthly",
+        nextBillingDate: "2026-11-15",
+        categoryId: categoryIds[category],
+      })
+      .expect(201);
+
+    return (response.body as { id: string }).id;
   }
 
   async function summary(month: string, status = 200) {
@@ -74,17 +97,26 @@ describe("GET /api/summary", () => {
     await post(800, "EUR", "2026-11-30", "Eating out");
     await post(99999, "EUR", "2026-10-31", "Travel");
     await post(99999, "EUR", "2026-12-01", "Travel");
+    subscriptionIds.Netflix = await subscribe(
+      "Netflix",
+      1599,
+      "EUR",
+      "Entertainment",
+    );
+    // 20.00 USD × 0.9 = 18.00 EUR
+    subscriptionIds.Gym = await subscribe("Gym", 2000, "USD", "Health");
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it("totals the month per category in the home currency, largest first", async () => {
+  it("totals the month per category and per subscription in the home currency, largest first", async () => {
     expect(await summary("2026-11")).toEqual({
       month: "2026-11",
       homeCurrency: "EUR",
-      total: 13300,
+      // 133.00 EUR by hand + 33.99 EUR of subscriptions
+      total: 16699,
       provisional: false,
       categories: [
         {
@@ -106,6 +138,23 @@ describe("GET /api/summary", () => {
           count: 1,
         },
       ],
+      subscriptions: {
+        total: 3399,
+        items: [
+          {
+            subscriptionId: subscriptionIds.Gym,
+            name: "Gym",
+            total: 1800,
+            count: 1,
+          },
+          {
+            subscriptionId: subscriptionIds.Netflix,
+            name: "Netflix",
+            total: 1599,
+            count: 1,
+          },
+        ],
+      },
     });
   });
 
@@ -114,6 +163,7 @@ describe("GET /api/summary", () => {
       total: 0,
       provisional: false,
       categories: [],
+      subscriptions: { total: 0, items: [] },
     });
   });
 
@@ -127,8 +177,25 @@ describe("GET /api/summary", () => {
     await post(1000, "USD", "2026-11-25", "Travel");
 
     expect(await summary("2026-11")).toMatchObject({
-      total: 14200,
+      total: 17599,
       provisional: true,
+    });
+  });
+
+  it("keeps a deleted subscription's charges under the name they had", async () => {
+    const id = await subscribe("Magazine", 500, "EUR", "Shopping");
+
+    await request(app.getHttpServer())
+      .delete(`/api/subscriptions/${id}`)
+      .expect(204);
+
+    expect(await summary("2026-11")).toMatchObject({
+      subscriptions: {
+        total: 3899,
+        items: expect.arrayContaining([
+          { subscriptionId: id, name: "Magazine", total: 500, count: 1 },
+        ]) as unknown,
+      },
     });
   });
 
