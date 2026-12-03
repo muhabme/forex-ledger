@@ -16,8 +16,8 @@ export class ApiError extends Error {
   }
 }
 
-// Returns the parsed JSON body as `unknown` (null when there is none, e.g. 204);
-// each service function states the response type it expects from the back end.
+// Returns the parsed JSON body as unknown, or null when there is none (204).
+// Each service function states the response type it expects
 async function request(
   method: HttpMethod,
   path: string,
