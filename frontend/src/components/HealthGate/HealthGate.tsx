@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ApiError } from "@/api/client/api-client.ts";
 import { healthQueryOptions } from "@/api/queries/health.ts";
+import { Button } from "@/components/Button/index.ts";
 import { Logo } from "@/components/Logo/index.ts";
 import { cn } from "@/lib/cn.ts";
 
@@ -55,16 +56,16 @@ export function HealthGate({ children }: { children: ReactNode }) {
         <Logo className="size-12" />
         <h1 className="text-2xl">ForexLedger is unavailable</h1>
         <p className="max-w-104 text-background/80">{describeError(error)}</p>
-        <button
-          type="button"
-          className="min-h-11 cursor-pointer rounded-control bg-accent px-5 py-2 font-semibold text-primary transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent disabled:cursor-progress disabled:opacity-70"
+        {/* The default focus outline is too dark on the dark overlay */}
+        <Button
+          className="focus-visible:outline-accent"
           disabled={isFetching}
           onClick={() => {
             void refetch();
           }}
         >
           {isFetching ? "Retrying..." : "Try again"}
-        </button>
+        </Button>
       </div>
     );
   }
