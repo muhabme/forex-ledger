@@ -46,7 +46,7 @@ describe("Replacing provisional rates", () => {
   let app: INestApplication<App>;
   let connection: Connection;
   let groceries: string;
-  // Stands in for Frankfurter, so the tests never reach the network.
+  // Stands in for Frankfurter so the tests never reach the network
   const fetchRate = jest.fn<FrankfurterClient["fetchRate"]>();
 
   async function startApp(): Promise<INestApplication<App>> {
@@ -184,7 +184,7 @@ describe("Replacing provisional rates", () => {
     const restarted = await startApp();
 
     try {
-      // The startup run does not hold up startup, so wait for it to finish.
+      // The startup run doesn't hold up startup, so wait for it to finish
       await waitUntil(
         async () => (await findExpense(id))?.provisional === false,
       );

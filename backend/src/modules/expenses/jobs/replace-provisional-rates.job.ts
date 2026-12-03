@@ -7,7 +7,8 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 
 import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
 
-/** Replaces provisional rates once Frankfurter answers again: every hour, and when the back end starts. */
+// Replaces provisional rates once Frankfurter answers again, every hour and
+// when the back end starts
 @Injectable()
 export class ReplaceProvisionalRatesJob
   implements OnApplicationBootstrap, BeforeApplicationShutdown
@@ -27,7 +28,7 @@ export class ReplaceProvisionalRatesJob
     await this.running;
   }
 
-  /** Starts a run, or joins the one already in progress so two never overlap. */
+  // Joins the run in progress instead of starting a second one
   @Cron(CronExpression.EVERY_HOUR, { name: "replace-provisional-rates" })
   run(): Promise<void> {
     this.running ??= this.replace().finally(() => {

@@ -15,6 +15,11 @@ import type { UpdateSubscriptionRequest } from "@/modules/subscriptions/requests
 import type { SubscriptionDocument } from "@/modules/subscriptions/schemas/subscription.schema.js";
 import { Subscription } from "@/modules/subscriptions/schemas/subscription.schema.js";
 
+// Midnight UTC at the start of today
+function today(): Date {
+  return toUtcDay(fromUtcDay(new Date()));
+}
+
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
@@ -95,6 +100,17 @@ export class SubscriptionsService {
     }
   }
 
+  // Oldest due first. A subscription that can't be charged doesn't stop the rest
+  async chargeAllDue(): Promise<void> {
+    const due = await this.subscriptionModel
+      .find({ nextBillingDate: { $lte: today() } })
+      .sort({ nextBillingDate: 1 });
+
+    for (const subscription of due) {
+      await this.chargeDue(subscription);
+    }
+  }
+
   // Records every charge up to today as an expense, oldest first, moving
   // nextBillingDate past each one. A deleted charge is never made again because
   // the date has already moved on. A charge that fails stays due for next time
@@ -108,9 +124,7 @@ export class SubscriptionsService {
       return subscription;
     }
 
-    const today = toUtcDay(fromUtcDay(new Date()));
-
-    while (subscription.nextBillingDate <= today) {
+    while (subscription.nextBillingDate <= today()) {
       try {
         await this.expensesService.create(
           plainToInstance(CreateExpenseRequest, {
