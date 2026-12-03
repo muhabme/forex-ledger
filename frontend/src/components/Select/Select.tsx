@@ -61,7 +61,7 @@ export function Select({
               </option>
             ))}
           </select>
-          {/* Our own arrow; the browser's is hidden by appearance-none. */}
+          {/* Our own arrow, since appearance-none hides the browser's */}
           <svg
             className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted"
             viewBox="0 0 16 16"

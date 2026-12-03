@@ -1,15 +1,72 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AmountInput } from "@/components/AmountInput/index.ts";
+import { Button } from "@/components/Button/index.ts";
+import { Input } from "@/components/Input/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
+import { toMinorUnits } from "@/lib/minor-units.ts";
 import { roundAmount } from "@/lib/round-amount.ts";
+import { ApiError } from "@/network/client/api-client.ts";
+import { categoriesQueryOptions } from "@/network/queries/categories.ts";
 import { currenciesQueryOptions } from "@/network/queries/currencies.ts";
+import { expensesMutationOptions } from "@/network/queries/expenses.ts";
+import type { Category } from "@/network/services/categories.service.ts";
 import type { Currency } from "@/network/services/currencies.service.ts";
+
+type FieldName = "currency" | "amount" | "date" | "categoryId" | "description";
+type FieldErrors = Partial<Record<FieldName, string>>;
+
+const LABELS: Record<FieldName, string> = {
+  currency: "Currency",
+  amount: "Amount",
+  date: "Date",
+  categoryId: "Category",
+  description: "Description",
+};
+
+// Today in the user's time zone as YYYY-MM-DD
+function today(): string {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+// The back end names the property, so "categoryId must be …" becomes
+// "Category must be …" under its field
+function toFieldErrors(error: Error): FieldErrors {
+  if (!(error instanceof ApiError)) {
+    return {};
+  }
+
+  const fieldErrors: FieldErrors = {};
+
+  for (const [property, message] of Object.entries(error.fieldErrors)) {
+    if (property in LABELS) {
+      const field = property as FieldName;
+
+      fieldErrors[field] = message.startsWith(field)
+        ? LABELS[field] + message.slice(field.length)
+        : message;
+    }
+  }
+
+  return fieldErrors;
+}
+
+// Errors that aren't about one field, like a missing exchange rate
+function describeSaveError(error: Error): string | null {
+  if (Object.keys(toFieldErrors(error)).length > 0) {
+    return null;
+  }
+
+  return error instanceof ApiError && error.serverMessage !== undefined
+    ? error.serverMessage
+    : "Could not save the expense. Try again.";
+}
 
 export function AddExpenseForm() {
   const currenciesQuery = useQuery(currenciesQueryOptions.list());
+  const categoriesQuery = useQuery(categoriesQueryOptions.list());
 
   return (
     <QueryState
@@ -17,21 +74,52 @@ export function AddExpenseForm() {
       loading="Loading currencies…"
       error="Could not load currencies."
     >
-      {(currencies) => <ExpenseFields currencies={currencies} />}
+      {(currencies) => (
+        <QueryState
+          query={categoriesQuery}
+          loading="Loading categories…"
+          error="Could not load categories."
+        >
+          {(categories) => (
+            <ExpenseFields currencies={currencies} categories={categories} />
+          )}
+        </QueryState>
+      )}
     </QueryState>
   );
 }
 
-function ExpenseFields({ currencies }: { currencies: Currency[] }) {
+function ExpenseFields({
+  currencies,
+  categories,
+}: {
+  currencies: Currency[];
+  categories: Category[];
+}) {
+  const { mutate, isPending, isSuccess, error, reset } = useMutation(
+    expensesMutationOptions.create(),
+  );
   const [currencyCode, setCurrencyCode] = useState("");
   const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today);
+  const [categoryId, setCategoryId] = useState("");
+  const [description, setDescription] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   const currency = currencies.find(({ code }) => code === currencyCode);
+  const saveError = error === null ? null : describeSaveError(error);
+
+  // Editing a field clears its error and the last save's message
+  function edited(field: FieldName) {
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    reset();
+  }
 
   function selectCurrency(code: string) {
     setCurrencyCode(code);
+    edited("currency");
 
-    // Re-round for the new currency, e.g. "12.35" EUR becomes "12" JPY.
+    // Re-round for the new currency, so "12.35" EUR becomes "12" JPY
     const newCurrency = currencies.find((option) => option.code === code);
 
     if (newCurrency !== undefined) {
@@ -39,33 +127,145 @@ function ExpenseFields({ currencies }: { currencies: Currency[] }) {
     }
   }
 
+  function findMissing(): FieldErrors {
+    const missing: FieldErrors = {};
+
+    if (currency === undefined) {
+      missing.currency = "Choose a currency.";
+    } else if (toMinorUnits(amount, currency.decimals) === 0) {
+      missing.amount = "Enter an amount.";
+    }
+
+    if (date === "") {
+      missing.date = "Choose a date.";
+    }
+
+    if (categoryId === "") {
+      missing.categoryId = "Choose a category.";
+    }
+
+    return missing;
+  }
+
   return (
     <form
       aria-label="Add expense"
       className="grid gap-5"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
+
+        const missing = findMissing();
+
+        if (currency === undefined || Object.keys(missing).length > 0) {
+          setErrors(missing);
+
+          return;
+        }
+
+        const trimmed = description.trim();
+
+        mutate(
+          {
+            amount: toMinorUnits(amount, currency.decimals),
+            currency: currency.code,
+            date,
+            categoryId,
+            ...(trimmed === "" ? {} : { description: trimmed }),
+          },
+          {
+            // Currency, date and category stay for the next expense
+            onSuccess: () => {
+              setAmount("");
+              setDescription("");
+              setErrors({});
+            },
+            onError: (saveFailure) => {
+              setErrors(toFieldErrors(saveFailure));
+            },
+          },
+        );
       }}
     >
       <Select
-        label="Currency"
+        label={LABELS.currency}
         placeholder="Select a currency"
         options={currencies.map(({ code, name }) => ({
           value: code,
           label: `${code} – ${name}`,
         }))}
         value={currencyCode}
+        error={errors.currency}
         onChange={(event) => {
           selectCurrency(event.target.value);
         }}
       />
 
       <AmountInput
-        label="Amount"
+        label={LABELS.amount}
         currency={currency}
         value={amount}
-        onValueChange={setAmount}
+        error={errors.amount}
+        onValueChange={(value) => {
+          // Leaving the field rounds it, which isn't an edit when nothing changes
+          if (value !== amount) {
+            setAmount(value);
+            edited("amount");
+          }
+        }}
       />
+
+      <Input
+        label={LABELS.date}
+        type="date"
+        max={today()}
+        value={date}
+        error={errors.date}
+        onChange={(event) => {
+          setDate(event.target.value);
+          edited("date");
+        }}
+      />
+
+      <Select
+        label={LABELS.categoryId}
+        placeholder="Select a category"
+        options={categories.map(({ id, name }) => ({ value: id, label: name }))}
+        value={categoryId}
+        error={errors.categoryId}
+        onChange={(event) => {
+          setCategoryId(event.target.value);
+          edited("categoryId");
+        }}
+      />
+
+      <Input
+        label={LABELS.description}
+        hint="Optional."
+        maxLength={200}
+        value={description}
+        error={errors.description}
+        onChange={(event) => {
+          setDescription(event.target.value);
+          edited("description");
+        }}
+      />
+
+      {saveError === null ? null : (
+        <p role="alert" className="text-danger">
+          {saveError}
+        </p>
+      )}
+
+      {isSuccess ? (
+        <p role="status" className="font-semibold text-secondary">
+          Expense saved.
+        </p>
+      ) : null}
+
+      <Button type="submit" disabled={isPending}>
+        {isPending ? "Saving…" : "Save expense"}
+      </Button>
     </form>
   );
 }

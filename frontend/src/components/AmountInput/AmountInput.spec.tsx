@@ -48,7 +48,7 @@ describe("AmountInput", () => {
     expect(amount.placeholder).toBe("0.00");
     expect(screen.getByText("EUR")).toBeDefined();
     expect(
-      screen.getByText("Up to 2 decimal places; extra digits are rounded."),
+      screen.getByText("Up to 2 decimal places. Extra digits are rounded."),
     ).toBeDefined();
   });
 

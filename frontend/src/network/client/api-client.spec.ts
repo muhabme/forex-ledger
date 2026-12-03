@@ -77,6 +77,55 @@ describe("apiClient", () => {
       });
     });
 
+    it("reads the back end's message and the first message of each invalid field", async () => {
+      stubFetch(
+        Response.json(
+          {
+            status: 400,
+            exception: "VALIDATION_EXCEPTION",
+            message: "The given data was invalid.",
+            errors: [
+              {
+                property: "amount",
+                constraints: {
+                  isInt: "amount must be an integer number",
+                  isPositive: "amount must be a positive number",
+                },
+              },
+              {
+                property: "date",
+                constraints: {
+                  isNotFutureDate: "date must not be in the future",
+                },
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+      );
+
+      const error = (await apiClient
+        .post("/expenses", {})
+        .catch((caught: unknown) => caught)) as ApiError;
+
+      expect(error.serverMessage).toBe("The given data was invalid.");
+      expect(error.fieldErrors).toEqual({
+        amount: "amount must be an integer number",
+        date: "date must not be in the future",
+      });
+    });
+
+    it("has no message or field errors when the body has none", async () => {
+      stubFetch(new Response("Bad Gateway", { status: 502 }));
+
+      const error = (await apiClient
+        .get("/health")
+        .catch((caught: unknown) => caught)) as ApiError;
+
+      expect(error.serverMessage).toBeUndefined();
+      expect(error.fieldErrors).toEqual({});
+    });
+
     it("uses a null body when the error response is not JSON", async () => {
       stubFetch(new Response("Bad Gateway", { status: 502 }));
 

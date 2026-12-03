@@ -8,7 +8,7 @@ export type AmountInputProps = Omit<
   InputProps,
   "type" | "inputMode" | "value" | "onChange" | "suffix"
 > & {
-  /** The amount's currency; without one the field is disabled. */
+  // Without a currency the field is disabled
   currency: Pick<Currency, "code" | "decimals"> | undefined;
   value: string;
   onValueChange: (value: string) => void;
@@ -20,17 +20,15 @@ function describeDecimals(decimals: number | undefined): string {
   }
 
   if (decimals === 0) {
-    return "Whole amounts only; decimals are rounded off.";
+    return "Whole amounts only. Decimals are rounded off.";
   }
 
-  return `Up to ${String(decimals)} decimal places; extra digits are rounded.`;
+  return `Up to ${String(decimals)} decimal places. Extra digits are rounded.`;
 }
 
-/**
- * A money amount in a given currency. Keystrokes that cannot form an amount
- * are ignored, a comma is read as the decimal point, and leaving the field
- * rounds the amount to the currency's decimals.
- */
+// A money amount in a given currency. Keystrokes that can't form an amount
+// are ignored, a comma counts as the decimal point, and leaving the field
+// rounds the amount to the currency's decimals
 export function AmountInput({
   currency,
   value,
@@ -47,8 +45,8 @@ export function AmountInput({
   return (
     <Input
       {...inputProps}
-      // Text with a decimal keypad rather than type="number", which accepts
-      // "1e5" and hands back "" for anything it cannot parse.
+      // Text with a decimal keypad, since type="number" accepts "1e5" and
+      // hands back "" for anything it can't parse
       type="text"
       inputMode="decimal"
       className={cn("tabular-nums", className)}
