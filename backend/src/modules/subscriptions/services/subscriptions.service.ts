@@ -219,6 +219,23 @@ export class SubscriptionsService {
     }
   }
 
+  // Oldest first, one failing doesn't stop the rest
+  async chargeAllDue(): Promise<void> {
+    const due = await this.subscriptionModel
+      .find({ nextBillingDate: { $lte: today() } })
+      .sort({ nextBillingDate: 1 });
+
+    for (const subscription of due) {
+      try {
+        await this.chargeDue(subscription);
+      } catch (error) {
+        this.logger.warn(
+          `Subscription ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
   // Charges what is due up to today, oldest first, until a charge has to wait
   private async chargeDue(
     subscription: SubscriptionDocument,
@@ -231,9 +248,7 @@ export class SubscriptionsService {
 
     await this.lookUpDueRates(subscription, homeCurrency);
 
-    const today = toUtcDay(fromUtcDay(new Date()));
-
-    while (subscription.nextBillingDate <= today) {
+    while (subscription.nextBillingDate <= today()) {
       try {
         await this.expensesService.create(
           plainToInstance(CreateExpenseRequest, {

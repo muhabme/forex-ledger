@@ -5,6 +5,7 @@ import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { RatesModule } from "@/modules/rates/rates.module.js";
 import { SettingsModule } from "@/modules/settings/settings.module.js";
 import { SubscriptionsController } from "@/modules/subscriptions/controllers/subscriptions.controller.js";
+import { ChargeSubscriptionsJob } from "@/modules/subscriptions/jobs/charge-subscriptions.job.js";
 import {
   Subscription,
   SubscriptionSchema,
@@ -21,6 +22,6 @@ import { SubscriptionsService } from "@/modules/subscriptions/services/subscript
     SettingsModule,
   ],
   controllers: [SubscriptionsController],
-  providers: [SubscriptionsService],
+  providers: [SubscriptionsService, ChargeSubscriptionsJob],
 })
 export class SubscriptionsModule {}
