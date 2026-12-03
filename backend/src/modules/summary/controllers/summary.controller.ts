@@ -19,8 +19,9 @@ export class SummaryController {
 
   @Get()
   @ApiOperation({
-    summary: "Total a month per category",
-    description: "In the home currency, largest first.",
+    summary: "Total a month per category and subscription",
+    description:
+      "In the home currency. Manual expenses per category, subscription charges per subscription.",
   })
   @ApiOkResponse({ type: SummaryResponse })
   @ApiBadRequestResponse({ description: "Invalid month", type: ErrorResponse })
