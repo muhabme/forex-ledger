@@ -1,6 +1,6 @@
 const API_PREFIX = "/api";
 
-type HttpMethod = "GET" | "PUT";
+type HttpMethod = "GET" | "POST" | "PUT";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -14,6 +14,41 @@ export class ApiError extends Error {
     this.status = status;
     this.body = body;
   }
+
+  get serverMessage(): string | undefined {
+    return isErrorBody(this.body) && typeof this.body.message === "string"
+      ? this.body.message
+      : undefined;
+  }
+
+  get fieldErrors(): Record<string, string> {
+    if (!isErrorBody(this.body) || !Array.isArray(this.body.errors)) {
+      return {};
+    }
+
+    const fieldErrors: Record<string, string> = {};
+
+    for (const { property, constraints } of this.body.errors as FieldError[]) {
+      const [message] = Object.values(constraints);
+
+      if (message !== undefined) {
+        fieldErrors[property] = message;
+      }
+    }
+
+    return fieldErrors;
+  }
+}
+
+interface FieldError {
+  property: string;
+  constraints: Record<string, string>;
+}
+
+function isErrorBody(
+  body: unknown,
+): body is { message?: unknown; errors?: unknown } {
+  return typeof body === "object" && body !== null;
 }
 
 // Parsed JSON as unknown, each service casts it
@@ -41,9 +76,11 @@ async function request(
 }
 
 const apiGet = (path: string) => request("GET", path);
+const apiPost = (path: string, body: unknown) => request("POST", path, body);
 const apiPut = (path: string, body: unknown) => request("PUT", path, body);
 
 export const apiClient = {
   get: apiGet,
+  post: apiPost,
   put: apiPut,
 };
