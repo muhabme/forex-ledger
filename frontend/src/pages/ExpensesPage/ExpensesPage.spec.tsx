@@ -209,7 +209,7 @@ describe("ExpensesPage", () => {
     ).toBe("/expenses/e2/edit");
   });
 
-  it("links to the add expense page", async () => {
+  it("links to the add expense page with the month to come back to", async () => {
     stubApi();
 
     renderPage("/expenses?month=2026-11");
@@ -218,7 +218,7 @@ describe("ExpensesPage", () => {
       (await screen.findByRole("link", { name: "Add expense" })).getAttribute(
         "href",
       ),
-    ).toBe("/expenses/new");
+    ).toBe("/expenses/new?month=2026-11");
   });
 
   it("shows an error when the expenses can't be loaded", async () => {

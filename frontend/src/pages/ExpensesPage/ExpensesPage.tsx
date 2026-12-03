@@ -29,7 +29,7 @@ export function ExpensesPage() {
         <h1 id="page-title" className="text-[1.75rem] md:text-[2rem]">
           Expenses
         </h1>
-        <Link to="/expenses/new" className={BUTTON_CLASSES}>
+        <Link to={`/expenses/new?month=${month}`} className={BUTTON_CLASSES}>
           Add expense
         </Link>
       </header>

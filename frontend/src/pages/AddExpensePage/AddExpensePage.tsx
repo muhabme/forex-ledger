@@ -1,10 +1,19 @@
+import { useSearchParams } from "react-router";
+
 import { BackLink } from "@/components/BackLink/index.ts";
 import { ExpenseForm } from "@/components/ExpenseForm/index.ts";
+import { isMonth } from "@/lib/month.ts";
 
 export function AddExpensePage() {
+  const [searchParams] = useSearchParams();
+  // The month the list was showing
+  const month = searchParams.get("month") ?? "";
+
   return (
     <section className="max-w-xl" aria-labelledby="page-title">
-      <BackLink to="/expenses">Expenses</BackLink>
+      <BackLink to={isMonth(month) ? `/expenses?month=${month}` : "/expenses"}>
+        Expenses
+      </BackLink>
 
       <header className="mt-3 mb-6">
         <h1 id="page-title" className="text-[1.75rem] md:text-[2rem]">
