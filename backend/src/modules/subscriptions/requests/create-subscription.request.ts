@@ -12,6 +12,7 @@ import {
 
 import { Exists } from "@/lib/rules/exists.rule.js";
 import { IsDay } from "@/lib/rules/is-day.rule.js";
+import { IsNotBefore } from "@/lib/rules/is-not-before.rule.js";
 import { IsSupportedCurrency } from "@/lib/rules/is-supported-currency.rule.js";
 import { Category } from "@/modules/categories/schemas/category.schema.js";
 import { BillingCycle } from "@/modules/subscriptions/enums/billing-cycle.enum.js";
@@ -48,11 +49,14 @@ export class CreateSubscriptionRequest {
   billingCycle!: BillingCycle;
 
   @ApiProperty({
-    description: "The day of the next charge as YYYY-MM-DD.",
+    description:
+      "YYYY-MM-DD. Monthly and yearly charges stay on this day of the month, or the month's last day.",
     example: "2026-12-15",
     format: "date",
   })
   @IsDay()
+  // Frankfurter has no rates before this day, so nothing could be charged
+  @IsNotBefore("1999-01-04")
   nextBillingDate!: string;
 
   @ApiProperty({

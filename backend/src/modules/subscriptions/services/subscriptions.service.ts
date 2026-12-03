@@ -1,13 +1,28 @@
-import { HttpException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
+import { plainToInstance } from "class-transformer";
 import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
+import { isDuplicateKeyError } from "@/lib/helpers/is-duplicate-key-error.js";
 import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
+import { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
+import { ExpensesService } from "@/modules/expenses/services/expenses.service.js";
 import type { ExchangeRate } from "@/modules/rates/services/rates.service.js";
-import { RatesService } from "@/modules/rates/services/rates.service.js";
+import {
+  RATE_LOOKUPS_AT_ONCE,
+  RatesService,
+} from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
+import { nextBillingDate } from "@/modules/subscriptions/helpers/next-billing-date.js";
 import type { CreateSubscriptionRequest } from "@/modules/subscriptions/requests/create-subscription.request.js";
 import type { UpdateSubscriptionRequest } from "@/modules/subscriptions/requests/update-subscription.request.js";
 import type { SubscriptionDocument } from "@/modules/subscriptions/schemas/subscription.schema.js";
@@ -28,6 +43,7 @@ function today(): Date {
 
 @Injectable()
 export class SubscriptionsService {
+  private readonly logger = new Logger(SubscriptionsService.name);
   private readonly todaysRates = new Map<
     string,
     { day: string; expiresAt: number; rate: ExchangeRate | null }
@@ -36,6 +52,7 @@ export class SubscriptionsService {
   constructor(
     @InjectModel(Subscription.name)
     private readonly subscriptionModel: Model<Subscription>,
+    private readonly expensesService: ExpensesService,
     private readonly ratesService: RatesService,
     private readonly settingsService: SettingsService,
   ) {}
@@ -43,14 +60,18 @@ export class SubscriptionsService {
   async create(
     request: CreateSubscriptionRequest,
   ): Promise<SubscriptionDocument> {
-    return this.subscriptionModel.create({
+    const nextBillingDate = toUtcDay(request.nextBillingDate);
+    const subscription = await this.subscriptionModel.create({
       name: request.name,
       price: request.price,
       currency: request.currency,
       billingCycle: request.billingCycle,
-      nextBillingDate: toUtcDay(request.nextBillingDate),
+      nextBillingDate,
+      anchorDay: nextBillingDate.getUTCDate(),
       category: new mongoose.Types.ObjectId(request.categoryId),
     });
+
+    return this.chargeDue(subscription);
   }
 
   async findAll(): Promise<SubscriptionDocument[]> {
@@ -147,6 +168,8 @@ export class SubscriptionsService {
     return subscription;
   }
 
+  // Only a changed cycle or date resets the anchor day, since the edit form
+  // sends every field
   async update(
     id: Types.ObjectId,
     request: UpdateSubscriptionRequest,
@@ -165,19 +188,27 @@ export class SubscriptionsService {
       subscription.currency = request.currency;
     }
 
-    if (request.billingCycle !== undefined) {
+    if (
+      request.billingCycle !== undefined &&
+      request.billingCycle !== subscription.billingCycle
+    ) {
       subscription.billingCycle = request.billingCycle;
+      subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }
 
-    if (request.nextBillingDate !== undefined) {
+    if (
+      request.nextBillingDate !== undefined &&
+      request.nextBillingDate !== fromUtcDay(subscription.nextBillingDate)
+    ) {
       subscription.nextBillingDate = toUtcDay(request.nextBillingDate);
+      subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }
 
     if (request.categoryId !== undefined) {
       subscription.category = new mongoose.Types.ObjectId(request.categoryId);
     }
 
-    return subscription.save();
+    return this.chargeDue(await subscription.save());
   }
 
   async delete(id: Types.ObjectId): Promise<void> {
@@ -185,6 +216,100 @@ export class SubscriptionsService {
 
     if (deleted === null) {
       throw new NotFoundException("Subscription not found.");
+    }
+  }
+
+  // Charges what is due up to today, oldest first, until a charge has to wait
+  private async chargeDue(
+    subscription: SubscriptionDocument,
+  ): Promise<SubscriptionDocument> {
+    const { homeCurrency } = await this.settingsService.find();
+
+    if (homeCurrency === undefined) {
+      return subscription;
+    }
+
+    await this.lookUpDueRates(subscription, homeCurrency);
+
+    const today = toUtcDay(fromUtcDay(new Date()));
+
+    while (subscription.nextBillingDate <= today) {
+      try {
+        await this.expensesService.create(
+          plainToInstance(CreateExpenseRequest, {
+            amount: subscription.price,
+            currency: subscription.currency,
+            date: fromUtcDay(subscription.nextBillingDate),
+            categoryId: String(subscription.category),
+            description: subscription.name,
+          }),
+          subscription._id,
+        );
+      } catch (error) {
+        // Another run already charged this day
+        if (!isDuplicateKeyError(error)) {
+          this.logger.warn(
+            `Subscription ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+
+          // Skipped when there is no rate at all or the price is too large to
+          // convert. Anything else, like Frankfurter being down, waits for the
+          // next run
+          if (!(error instanceof UnprocessableEntityException)) {
+            return subscription;
+          }
+        }
+      }
+
+      subscription.nextBillingDate = nextBillingDate(
+        subscription.nextBillingDate,
+        subscription.billingCycle,
+        subscription.anchorDay,
+      );
+      await subscription.save();
+    }
+
+    return subscription;
+  }
+
+  // A few at a time, so the charges read saved rates instead of waiting on
+  // Frankfurter one by one
+  private async lookUpDueRates(
+    subscription: SubscriptionDocument,
+    homeCurrency: string,
+  ): Promise<void> {
+    const days = [];
+
+    for (
+      let day = subscription.nextBillingDate;
+      day <= today();
+      day = nextBillingDate(
+        day,
+        subscription.billingCycle,
+        subscription.anchorDay,
+      )
+    ) {
+      days.push(fromUtcDay(day));
+    }
+
+    for (let start = 0; start < days.length; start += RATE_LOOKUPS_AT_ONCE) {
+      const results = await Promise.allSettled(
+        days
+          .slice(start, start + RATE_LOOKUPS_AT_ONCE)
+          .map((day) =>
+            this.ratesService.getRate(subscription.currency, homeCurrency, day),
+          ),
+      );
+      const isFrankfurterDown = results.some((result) =>
+        result.status === "rejected"
+          ? result.reason instanceof ServiceUnavailableException
+          : result.value.isProvisional,
+      );
+
+      // The charges stop or fall back on their own, no need to wait for more
+      if (isFrankfurterDown) {
+        return;
+      }
     }
   }
 }

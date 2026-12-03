@@ -1,5 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Expose, Transform } from "class-transformer";
+import type { Types } from "mongoose";
 
 import { fromUtcDay } from "@/lib/helpers/utc-day.js";
 import { BaseResponse } from "@/lib/responses/base.response.js";
@@ -38,6 +39,18 @@ export class ExpenseResponse extends BaseResponse {
   @Expose()
   @Transform(({ value }: { value: string | undefined }) => value ?? null)
   description!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Set when a subscription charge created it.",
+    example: null,
+  })
+  @Expose()
+  @Transform(({ obj }: { obj: { subscription?: Types.ObjectId } }) =>
+    obj.subscription === undefined ? null : String(obj.subscription),
+  )
+  subscriptionId!: string | null;
 
   @ApiProperty({ description: "The ledger's home currency.", example: "EGP" })
   @Expose()

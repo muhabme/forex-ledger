@@ -23,6 +23,10 @@ export class Subscription {
   @Prop({ type: Date, required: true })
   nextBillingDate!: Date;
 
+  // Day of the month for monthly and yearly charges
+  @Prop({ type: Number, required: true, min: 1, max: 31 })
+  anchorDay!: number;
+
   @Prop({
     type: mongoose.Schema.Types.ObjectId,
     ref: Category.name,

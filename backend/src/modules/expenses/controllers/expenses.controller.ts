@@ -108,6 +108,10 @@ export class ExpensesController {
     description: "Expense not found",
     type: ErrorResponse,
   })
+  @ApiConflictResponse({
+    description: "That subscription already has a charge on the new date",
+    type: ErrorResponse,
+  })
   @ApiUnprocessableEntityResponse({
     description: "No rate for that day, or the amount is too large",
     type: ErrorResponse,

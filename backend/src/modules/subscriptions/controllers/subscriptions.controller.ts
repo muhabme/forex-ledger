@@ -69,7 +69,10 @@ export class SubscriptionsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Add a subscription" })
+  @ApiOperation({
+    summary: "Add a subscription",
+    description: "Also charges anything already due.",
+  })
   @ApiCreatedResponse({ type: SubscriptionResponse })
   @ApiBadRequestResponse({ description: "Invalid body", type: ErrorResponse })
   async create(
@@ -83,7 +86,7 @@ export class SubscriptionsController {
   @Patch(":id")
   @ApiOperation({
     summary: "Change a subscription",
-    description: "Only the fields sent change.",
+    description: "Only the fields sent change. Also charges anything now due.",
   })
   @ApiOkResponse({ type: SubscriptionResponse })
   @ApiBadRequestResponse({
@@ -105,7 +108,10 @@ export class SubscriptionsController {
 
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "Delete a subscription" })
+  @ApiOperation({
+    summary: "Delete a subscription",
+    description: "Its expenses are kept.",
+  })
   @ApiNoContentResponse({ description: "Deleted" })
   @ApiBadRequestResponse({ description: "Invalid id", type: ErrorResponse })
   @ApiNotFoundResponse({

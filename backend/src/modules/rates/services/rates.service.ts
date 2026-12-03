@@ -7,6 +7,9 @@ import { fromUtcDay, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { FrankfurterClient } from "@/modules/rates/clients/frankfurter.client.js";
 import { Rate } from "@/modules/rates/schemas/rate.schema.js";
 
+// Enough to be quick on a long history without flooding Frankfurter
+export const RATE_LOOKUPS_AT_ONCE = 10;
+
 export interface ExchangeRate {
   rate: string;
   date: string;

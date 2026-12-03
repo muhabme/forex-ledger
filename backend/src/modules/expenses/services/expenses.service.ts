@@ -1,4 +1,4 @@
-import type { OnModuleInit } from "@nestjs/common";
+import type { OnApplicationBootstrap, OnModuleInit } from "@nestjs/common";
 import {
   ConflictException,
   Injectable,
@@ -10,6 +10,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import type { Model, Types } from "mongoose";
 import mongoose from "mongoose";
 
+import { isDuplicateKeyError } from "@/lib/helpers/is-duplicate-key-error.js";
 import { fromUtcDay, monthRange, toUtcDay } from "@/lib/helpers/utc-day.js";
 import { convert } from "@/lib/money/convert.js";
 import type { CreateExpenseRequest } from "@/modules/expenses/requests/create-expense.request.js";
@@ -17,10 +18,11 @@ import type { ListExpensesRequest } from "@/modules/expenses/requests/list-expen
 import type { UpdateExpenseRequest } from "@/modules/expenses/requests/update-expense.request.js";
 import type { ExpenseDocument } from "@/modules/expenses/schemas/expense.schema.js";
 import { Expense } from "@/modules/expenses/schemas/expense.schema.js";
-import { RatesService } from "@/modules/rates/services/rates.service.js";
+import {
+  RATE_LOOKUPS_AT_ONCE,
+  RatesService,
+} from "@/modules/rates/services/rates.service.js";
 import { SettingsService } from "@/modules/settings/services/settings.service.js";
-
-const RATE_LOOKUPS_AT_ONCE = 10;
 
 // A huge amount can convert to more than a number can store exactly
 function toHomeAmount(
@@ -43,7 +45,7 @@ function toHomeAmount(
 }
 
 @Injectable()
-export class ExpensesService implements OnModuleInit {
+export class ExpensesService implements OnModuleInit, OnApplicationBootstrap {
   private readonly logger = new Logger(ExpensesService.name);
 
   constructor(
@@ -58,7 +60,15 @@ export class ExpensesService implements OnModuleInit {
     );
   }
 
-  async create(request: CreateExpenseRequest): Promise<ExpenseDocument> {
+  async onApplicationBootstrap(): Promise<void> {
+    // Wait for the unique index
+    await this.expenseModel.init();
+  }
+
+  async create(
+    request: CreateExpenseRequest,
+    subscription?: Types.ObjectId,
+  ): Promise<ExpenseDocument> {
     const { homeCurrency } = await this.settingsService.find();
 
     if (homeCurrency === undefined) {
@@ -81,6 +91,7 @@ export class ExpensesService implements OnModuleInit {
       date: toUtcDay(request.date),
       category: new mongoose.Types.ObjectId(request.categoryId),
       description: request.description,
+      subscription,
       homeCurrency,
       homeAmount: toHomeAmount(
         request.amount,
@@ -189,6 +200,12 @@ export class ExpensesService implements OnModuleInit {
     try {
       return await expense.save();
     } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        throw new ConflictException(
+          "This subscription already has a charge on that day.",
+        );
+      }
+
       if (error instanceof mongoose.Error.DocumentNotFoundError) {
         throw new ConflictException(
           "The expense changed while saving. Try again.",

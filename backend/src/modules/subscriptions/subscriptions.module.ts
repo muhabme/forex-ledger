@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 
+import { ExpensesModule } from "@/modules/expenses/expenses.module.js";
 import { RatesModule } from "@/modules/rates/rates.module.js";
 import { SettingsModule } from "@/modules/settings/settings.module.js";
 import { SubscriptionsController } from "@/modules/subscriptions/controllers/subscriptions.controller.js";
@@ -15,6 +16,7 @@ import { SubscriptionsService } from "@/modules/subscriptions/services/subscript
     MongooseModule.forFeature([
       { name: Subscription.name, schema: SubscriptionSchema },
     ]),
+    ExpensesModule,
     RatesModule,
     SettingsModule,
   ],
