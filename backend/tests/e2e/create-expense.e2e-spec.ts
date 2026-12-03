@@ -337,6 +337,27 @@ describe("POST /api/expenses", () => {
     ).not.toHaveProperty("isAdmin");
   });
 
+  it("accepts tomorrow in UTC, which is already today further east", async () => {
+    const tomorrow = utcDay(1);
+
+    // Frankfurter answers a day that hasn't started with its latest rate
+    fetchRate.mockResolvedValue({ rate: "53.1234", date: utcDay(0) });
+
+    const response = await request(app.getHttpServer())
+      .post("/api/expenses")
+      .send({ ...VALID_EXPENSE, categoryId: groceries, date: tomorrow })
+      .expect(201);
+
+    expect(response.body).toMatchObject({
+      date: tomorrow,
+      rateDate: utcDay(0),
+      homeAmount: 66404,
+      provisional: false,
+    });
+    // That rate can still change, so it isn't saved for the day
+    expect(await connection.collection("rates").countDocuments()).toBe(0);
+  });
+
   it("responds 400 with every invalid property and its failed rules", async () => {
     const response = await request(app.getHttpServer())
       .post("/api/expenses")
@@ -378,7 +399,7 @@ describe("POST /api/expenses", () => {
     ["date is not YYYY-MM-DD", { date: "20/11/2026" }, "date"],
     ["date includes a time", { date: "2026-11-20T10:00:00Z" }, "date"],
     ["date is not a real day", { date: "2026-02-30" }, "date"],
-    ["date is in the future", { date: tomorrow() }, "date"],
+    ["date is two days ahead of UTC", { date: utcDay(2) }, "date"],
     ["categoryId is missing", { categoryId: undefined }, "categoryId"],
     ["categoryId is not an id", { categoryId: "groceries" }, "categoryId"],
     [
@@ -411,10 +432,11 @@ const VALID_EXPENSE = {
   description: "Lunch",
 };
 
-function tomorrow(): string {
+// Today in UTC, moved by a number of days
+function utcDay(daysAhead: number): string {
   const date = new Date();
 
-  date.setUTCDate(date.getUTCDate() + 1);
+  date.setUTCDate(date.getUTCDate() + daysAhead);
 
   return date.toISOString().slice(0, 10);
 }
