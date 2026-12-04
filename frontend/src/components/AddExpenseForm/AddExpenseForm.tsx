@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ApiError } from "@/api/client/api-client.ts";
@@ -97,8 +97,9 @@ function ExpenseFields({
   currencies: Currency[];
   categories: Category[];
 }) {
+  const queryClient = useQueryClient();
   const { mutate, isPending, isSuccess, error, reset } = useMutation(
-    expensesMutationOptions.create(),
+    expensesMutationOptions.create(queryClient),
   );
   const [currencyCode, setCurrencyCode] = useState("");
   const [amount, setAmount] = useState("");
