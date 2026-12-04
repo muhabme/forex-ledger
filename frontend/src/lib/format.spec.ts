@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay, formatMoney } from "./format.ts";
+import { findCurrency, formatCount, formatDay, formatMoney } from "./format.ts";
 
 describe("formatMoney", () => {
   it.each([
@@ -22,5 +22,30 @@ describe("formatMoney", () => {
 describe("formatDay", () => {
   it("shows the month and day", () => {
     expect(formatDay("2026-11-20")).toBe("Nov 20");
+  });
+});
+
+describe("findCurrency", () => {
+  const currencies = [{ code: "JPY", name: "Japanese Yen", decimals: 0 }];
+
+  it("finds the currency by its code", () => {
+    expect(findCurrency(currencies, "JPY")).toMatchObject({ decimals: 0 });
+  });
+
+  it("falls back to 2 decimals for a code it doesn't know", () => {
+    expect(findCurrency(currencies, "EUR")).toEqual({
+      code: "EUR",
+      decimals: 2,
+    });
+  });
+});
+
+describe("formatCount", () => {
+  it.each([
+    [0, "0 expenses"],
+    [1, "1 expense"],
+    [3, "3 expenses"],
+  ])("shows %i as %j", (count, expected) => {
+    expect(formatCount(count, "expense")).toBe(expected);
   });
 });

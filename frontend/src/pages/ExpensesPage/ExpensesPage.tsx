@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 
 import { BUTTON_CLASSES } from "@/components/Button/index.ts";
 import { MonthSwitcher } from "@/components/MonthSwitcher/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
-import { formatDay, formatMoney } from "@/lib/format.ts";
-import { currentMonth, formatMonth, isMonth } from "@/lib/month.ts";
+import {
+  findCurrency,
+  formatCount,
+  formatDay,
+  formatMoney,
+} from "@/lib/format.ts";
+import { formatMonth } from "@/lib/month.ts";
+import { useMonthParam } from "@/lib/use-month-param.ts";
 import { categoriesQueryOptions } from "@/network/queries/categories.ts";
 import { currenciesQueryOptions } from "@/network/queries/currencies.ts";
 import { expensesQueryOptions } from "@/network/queries/expenses.ts";
@@ -14,10 +20,7 @@ import type { Currency } from "@/network/services/currencies.service.ts";
 import type { Expense } from "@/network/services/expenses.service.ts";
 
 export function ExpensesPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get("month") ?? "";
-  // A missing or broken month in the URL shows the current one
-  const month = isMonth(requested) ? requested : currentMonth();
+  const [month, setMonth] = useMonthParam();
 
   const currenciesQuery = useQuery(currenciesQueryOptions.list());
   const categoriesQuery = useQuery(categoriesQueryOptions.list());
@@ -35,12 +38,7 @@ export function ExpensesPage() {
       </header>
 
       <div className="mb-6">
-        <MonthSwitcher
-          month={month}
-          onMonthChange={(newMonth) => {
-            setSearchParams({ month: newMonth });
-          }}
-        />
+        <MonthSwitcher month={month} onMonthChange={setMonth} />
       </div>
 
       <QueryState
@@ -100,21 +98,11 @@ function ExpenseList({
     );
   }
 
-  // Every currency the API returns is in the list, 2 decimals is a safe fallback
-  function currencyOf(code: string): Pick<Currency, "code" | "decimals"> {
-    return (
-      currencies.find((currency) => currency.code === code) ?? {
-        code,
-        decimals: 2,
-      }
-    );
-  }
-
   function categoryName(id: string): string {
     return categories.find((category) => category.id === id)?.name ?? "";
   }
 
-  const homeCurrency = currencyOf(first.homeCurrency);
+  const homeCurrency = findCurrency(currencies, first.homeCurrency);
   const total = expenses.reduce((sum, { homeAmount }) => sum + homeAmount, 0);
 
   return (
@@ -122,9 +110,7 @@ function ExpenseList({
     <div className="grid grid-cols-1 gap-4">
       <p className="flex items-baseline justify-between gap-4 rounded-control border border-border bg-surface px-5 py-4 shadow-card">
         <span className="text-muted">
-          {expenses.length === 1
-            ? "1 expense"
-            : `${String(expenses.length)} expenses`}
+          {formatCount(expenses.length, "expense")}
         </span>
         <span className="font-heading text-2xl font-bold tabular-nums">
           {formatMoney(total, homeCurrency)}
@@ -171,7 +157,10 @@ function ExpenseList({
               </p>
               {expense.currency === expense.homeCurrency ? null : (
                 <p className="mt-0.5 text-sm text-muted">
-                  {formatMoney(expense.amount, currencyOf(expense.currency))}
+                  {formatMoney(
+                    expense.amount,
+                    findCurrency(currencies, expense.currency),
+                  )}
                 </p>
               )}
             </div>

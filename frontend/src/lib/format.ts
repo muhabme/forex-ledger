@@ -14,6 +14,25 @@ export function formatMoney(
   }).format(amount / 10 ** currency.decimals);
 }
 
+// Every currency the API returns is in the list, so 2 decimals is only a
+// fallback
+export function findCurrency(
+  currencies: Currency[],
+  code: string,
+): Pick<Currency, "code" | "decimals"> {
+  return (
+    currencies.find((currency) => currency.code === code) ?? {
+      code,
+      decimals: 2,
+    }
+  );
+}
+
+// 1 and "expense" -> "1 expense", 3 -> "3 expenses"
+export function formatCount(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 // "2026-11-20" -> "Nov 20"
 export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {

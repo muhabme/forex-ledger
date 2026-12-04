@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
 import { ApiError } from "@/network/client/api-client.ts";
+import { summaryQueryKeys } from "@/network/queries/summary.ts";
 import type {
   CreateExpenseRequest,
   Expense,
@@ -38,13 +39,20 @@ export const expensesQueryOptions = {
     }),
 };
 
-// Any month's list can hold the changed expense, so every list reloads
+// Any month's list and totals can hold the changed expense, so all of them
+// reload
+function reloadMonths(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: expensesQueryKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: summaryQueryKeys.all() }),
+  ]);
+}
+
 export const expensesMutationOptions = {
   create: (queryClient: QueryClient) =>
     mutationOptions({
       mutationFn: createExpense,
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: expensesQueryKeys.lists() }),
+      onSuccess: () => reloadMonths(queryClient),
     }),
   // Takes the same request as create, so one form can do both. A blank
   // description is sent as null to remove it
@@ -58,9 +66,7 @@ export const expensesMutationOptions = {
       onSuccess: (expense: Expense) => {
         queryClient.setQueryData(expensesQueryKeys.detail(id), expense);
 
-        return queryClient.invalidateQueries({
-          queryKey: expensesQueryKeys.lists(),
-        });
+        return reloadMonths(queryClient);
       },
     }),
   // The deleted expense's own query is dropped rather than reloaded into a 404
@@ -70,9 +76,7 @@ export const expensesMutationOptions = {
       onSuccess: () => {
         queryClient.removeQueries({ queryKey: expensesQueryKeys.detail(id) });
 
-        return queryClient.invalidateQueries({
-          queryKey: expensesQueryKeys.lists(),
-        });
+        return reloadMonths(queryClient);
       },
     }),
 };

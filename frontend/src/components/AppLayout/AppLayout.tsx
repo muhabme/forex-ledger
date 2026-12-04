@@ -3,9 +3,11 @@ import { Link, NavLink, Outlet } from "react-router";
 import { Logo } from "@/components/Logo/index.ts";
 import { cn } from "@/lib/cn.ts";
 
-const PAGES = [{ to: "/expenses", label: "Expenses" }];
+const PAGES = [
+  { to: "/", label: "Dashboard", end: true },
+  { to: "/expenses", label: "Expenses", end: false },
+];
 
-// The app bar and its navigation, with the current page below
 export function AppLayout() {
   return (
     <>
@@ -20,10 +22,11 @@ export function AppLayout() {
 
           <nav aria-label="Main">
             <ul className="flex gap-1">
-              {PAGES.map(({ to, label }) => (
+              {PAGES.map(({ to, label, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
+                    end={end}
                     className={({ isActive }) =>
                       cn(
                         "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-background/75 transition-colors hover:text-background focus-visible:outline-2 focus-visible:outline-accent",

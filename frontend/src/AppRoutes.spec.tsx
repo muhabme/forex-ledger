@@ -27,8 +27,16 @@ describe("AppRoutes", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(["/", "/nowhere"])("sends %s to the expenses", async (path) => {
+  it.each(["/", "/nowhere"])("sends %s to the dashboard", async (path) => {
     renderAt(path);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Dashboard" }),
+    ).toBeDefined();
+  });
+
+  it("shows the expenses", async () => {
+    renderAt("/expenses");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Expenses" }),
@@ -57,5 +65,10 @@ describe("AppRoutes", () => {
     const link = await screen.findByRole("link", { name: "Expenses" });
 
     expect(link.getAttribute("aria-current")).toBe("page");
+    expect(
+      screen
+        .getByRole("link", { name: "Dashboard" })
+        .getAttribute("aria-current"),
+    ).toBeNull();
   });
 });
