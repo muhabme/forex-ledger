@@ -1,14 +1,24 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
+import { ApiError } from "@/api/client/api-client.ts";
+import type {
+  CreateExpenseRequest,
+  Expense,
+} from "@/api/services/expenses.service.ts";
 import {
   createExpense,
+  deleteExpense,
+  fetchExpense,
   fetchExpenses,
+  updateExpense,
 } from "@/api/services/expenses.service.ts";
 
 export const expensesQueryKeys = {
   all: () => ["expenses"] as const,
-  list: (month: string) => [...expensesQueryKeys.all(), "list", month] as const,
+  lists: () => [...expensesQueryKeys.all(), "list"] as const,
+  list: (month: string) => [...expensesQueryKeys.lists(), month] as const,
+  detail: (id: string) => [...expensesQueryKeys.all(), "detail", id] as const,
 };
 
 export const expensesQueryOptions = {
@@ -17,6 +27,15 @@ export const expensesQueryOptions = {
       queryKey: expensesQueryKeys.list(month),
       queryFn: () => fetchExpenses(month),
     }),
+  detail: (id: string) =>
+    queryOptions({
+      queryKey: expensesQueryKeys.detail(id),
+      queryFn: () => fetchExpense(id),
+      // Asking again won't bring back a deleted expense
+      retry: (failureCount, error) =>
+        !(error instanceof ApiError && error.status === 404) &&
+        failureCount < 3,
+    }),
 };
 
 export const expensesMutationOptions = {
@@ -24,6 +43,36 @@ export const expensesMutationOptions = {
     mutationOptions({
       mutationFn: createExpense,
       onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: expensesQueryKeys.all() }),
+        queryClient.invalidateQueries({ queryKey: expensesQueryKeys.lists() }),
+    }),
+  // Takes the same request as create, so one form can do both. A blank
+  // description is sent as null to remove it
+  update: (queryClient: QueryClient, id: string) =>
+    mutationOptions({
+      mutationFn: (request: CreateExpenseRequest) =>
+        updateExpense(id, {
+          ...request,
+          description: request.description ?? null,
+        }),
+      onSuccess: (expense: Expense) => {
+        queryClient.setQueryData(expensesQueryKeys.detail(id), expense);
+
+        return queryClient.invalidateQueries({
+          queryKey: expensesQueryKeys.lists(),
+        });
+      },
+    }),
+  // Drop the cached copy, so its edit page says it's gone instead of showing
+  // the deleted expense
+  delete: (queryClient: QueryClient, id: string) =>
+    mutationOptions({
+      mutationFn: () => deleteExpense(id),
+      onSuccess: () => {
+        queryClient.removeQueries({ queryKey: expensesQueryKeys.detail(id) });
+
+        return queryClient.invalidateQueries({
+          queryKey: expensesQueryKeys.lists(),
+        });
+      },
     }),
 };

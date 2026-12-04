@@ -9,6 +9,10 @@ export interface CreateExpenseRequest {
   description?: string;
 }
 
+export type UpdateExpenseRequest = Omit<CreateExpenseRequest, "description"> & {
+  description: string | null;
+};
+
 export interface Expense {
   id: string;
   amount: number;
@@ -32,4 +36,24 @@ export async function createExpense(
 
 export async function fetchExpenses(month: string): Promise<Expense[]> {
   return (await apiClient.get(`/expenses?month=${month}`)) as Expense[];
+}
+
+export async function fetchExpense(id: string): Promise<Expense> {
+  return (await apiClient.get(
+    `/expenses/${encodeURIComponent(id)}`,
+  )) as Expense;
+}
+
+export async function updateExpense(
+  id: string,
+  request: UpdateExpenseRequest,
+): Promise<Expense> {
+  return (await apiClient.patch(
+    `/expenses/${encodeURIComponent(id)}`,
+    request,
+  )) as Expense;
+}
+
+export async function deleteExpense(id: string): Promise<void> {
+  await apiClient.delete(`/expenses/${encodeURIComponent(id)}`);
 }

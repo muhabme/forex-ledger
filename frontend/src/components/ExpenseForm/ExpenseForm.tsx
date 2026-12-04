@@ -7,12 +7,13 @@ import { currenciesQueryOptions } from "@/api/queries/currencies.ts";
 import { expensesMutationOptions } from "@/api/queries/expenses.ts";
 import type { Category } from "@/api/services/categories.service.ts";
 import type { Currency } from "@/api/services/currencies.service.ts";
+import type { Expense } from "@/api/services/expenses.service.ts";
 import { AmountInput } from "@/components/AmountInput/index.ts";
 import { Button } from "@/components/Button/index.ts";
 import { Input } from "@/components/Input/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
-import { toMinorUnits } from "@/lib/minor-units.ts";
+import { fromMinorUnits, toMinorUnits } from "@/lib/minor-units.ts";
 import { roundAmount } from "@/lib/round-amount.ts";
 import { useFocusFirstError } from "@/lib/use-focus-first-error.ts";
 
@@ -65,7 +66,12 @@ function describeSaveError(error: Error): string | null {
     : "Could not save the expense. Try again.";
 }
 
-export function AddExpenseForm() {
+interface ExpenseFormProps {
+  expense?: Expense;
+  onSaved?: (expense: Expense) => void;
+}
+
+export function ExpenseForm({ expense, onSaved }: ExpenseFormProps) {
   const currenciesQuery = useQuery(currenciesQueryOptions.list());
   const categoriesQuery = useQuery(categoriesQueryOptions.list());
 
@@ -82,7 +88,12 @@ export function AddExpenseForm() {
           error="Could not load categories."
         >
           {(categories) => (
-            <ExpenseFields currencies={currencies} categories={categories} />
+            <ExpenseFields
+              currencies={currencies}
+              categories={categories}
+              expense={expense}
+              onSaved={onSaved}
+            />
           )}
         </QueryState>
       )}
@@ -93,19 +104,32 @@ export function AddExpenseForm() {
 function ExpenseFields({
   currencies,
   categories,
-}: {
+  expense,
+  onSaved,
+}: ExpenseFormProps & {
   currencies: Currency[];
   categories: Category[];
 }) {
   const queryClient = useQueryClient();
+  const isNew = expense === undefined;
   const { mutate, isPending, isSuccess, error, reset } = useMutation(
-    expensesMutationOptions.create(queryClient),
+    isNew
+      ? expensesMutationOptions.create(queryClient)
+      : expensesMutationOptions.update(queryClient, expense.id),
   );
-  const [currencyCode, setCurrencyCode] = useState("");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(today);
-  const [categoryId, setCategoryId] = useState("");
-  const [description, setDescription] = useState("");
+  const [currencyCode, setCurrencyCode] = useState(expense?.currency ?? "");
+  const [amount, setAmount] = useState(() =>
+    isNew
+      ? ""
+      : fromMinorUnits(
+          expense.amount,
+          currencies.find(({ code }) => code === expense.currency)?.decimals ??
+            2,
+        ),
+  );
+  const [date, setDate] = useState(expense?.date ?? today());
+  const [categoryId, setCategoryId] = useState(expense?.categoryId ?? "");
+  const [description, setDescription] = useState(expense?.description ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   const { formRef, focusFirstError } = useFocusFirstError();
 
@@ -153,7 +177,7 @@ function ExpenseFields({
   return (
     <form
       ref={formRef}
-      aria-label="Add expense"
+      aria-label={isNew ? "Add expense" : "Edit expense"}
       className="grid gap-5"
       noValidate
       onSubmit={(event) => {
@@ -179,11 +203,16 @@ function ExpenseFields({
             ...(trimmed === "" ? {} : { description: trimmed }),
           },
           {
-            // Currency, date and category stay for the next expense
-            onSuccess: () => {
-              setAmount("");
-              setDescription("");
+            onSuccess: (saved) => {
               setErrors({});
+
+              // Currency, date and category stay for the next expense
+              if (isNew) {
+                setAmount("");
+                setDescription("");
+              }
+
+              onSaved?.(saved);
             },
             onError: (saveFailure) => {
               setErrors(toFieldErrors(saveFailure));
@@ -265,11 +294,11 @@ function ExpenseFields({
 
       {/* Always there, screen readers can miss a status added with its text */}
       <p role="status" className="font-semibold text-secondary empty:sr-only">
-        {isSuccess ? "Expense saved." : null}
+        {isNew && isSuccess ? "Expense saved." : null}
       </p>
 
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Saving..." : "Save expense"}
+        {isPending ? "Saving..." : isNew ? "Save expense" : "Save changes"}
       </Button>
     </form>
   );
