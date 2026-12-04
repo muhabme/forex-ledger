@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { findCurrency, formatCount, formatDay, formatMoney } from "./format.ts";
+import {
+  findCurrency,
+  formatCount,
+  formatDate,
+  formatDay,
+  formatMoney,
+} from "./format.ts";
 
 describe("formatMoney", () => {
   it.each([
@@ -47,5 +53,11 @@ describe("formatCount", () => {
     [3, "3 expenses"],
   ])("shows %i as %j", (count, expected) => {
     expect(formatCount(count, "expense")).toBe(expected);
+  });
+});
+
+describe("formatDate", () => {
+  it("shows the month, day and year", () => {
+    expect(formatDate("2027-01-05")).toBe("Jan 5, 2027");
   });
 });

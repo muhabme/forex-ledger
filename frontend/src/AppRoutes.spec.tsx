@@ -59,6 +59,17 @@ describe("AppRoutes", () => {
     ).toBeDefined();
   });
 
+  it.each([
+    ["/subscriptions", "Subscriptions"],
+    ["/subscriptions/new", "Add subscription"],
+  ])("shows %s", async (path, heading) => {
+    renderAt(path);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: heading }),
+    ).toBeDefined();
+  });
+
   it("marks the current page in the navigation", async () => {
     renderAt("/expenses");
 

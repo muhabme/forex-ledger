@@ -41,7 +41,7 @@ export const expensesQueryOptions = {
 
 // Any month's list and totals can hold the changed expense, so all of them
 // reload
-function reloadMonths(queryClient: QueryClient) {
+export function reloadMonths(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: expensesQueryKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: summaryQueryKeys.all() }),

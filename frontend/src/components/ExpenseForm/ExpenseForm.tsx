@@ -8,7 +8,8 @@ import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
 import { fromMinorUnits, toMinorUnits } from "@/lib/minor-units.ts";
 import { roundAmount } from "@/lib/round-amount.ts";
-import { ApiError } from "@/network/client/api-client.ts";
+import { describeSaveError, toFieldErrors } from "@/lib/save-errors.ts";
+import { today } from "@/lib/today.ts";
 import { categoriesQueryOptions } from "@/network/queries/categories.ts";
 import { currenciesQueryOptions } from "@/network/queries/currencies.ts";
 import { expensesMutationOptions } from "@/network/queries/expenses.ts";
@@ -26,44 +27,6 @@ const LABELS: Record<FieldName, string> = {
   categoryId: "Category",
   description: "Description",
 };
-
-// Today in the user's time zone as YYYY-MM-DD
-function today(): string {
-  return new Date().toLocaleDateString("en-CA");
-}
-
-// The back end names the property, so "categoryId must be …" becomes
-// "Category must be …" under its field
-function toFieldErrors(error: Error): FieldErrors {
-  if (!(error instanceof ApiError)) {
-    return {};
-  }
-
-  const fieldErrors: FieldErrors = {};
-
-  for (const [property, message] of Object.entries(error.fieldErrors)) {
-    if (property in LABELS) {
-      const field = property as FieldName;
-
-      fieldErrors[field] = message.startsWith(field)
-        ? LABELS[field] + message.slice(field.length)
-        : message;
-    }
-  }
-
-  return fieldErrors;
-}
-
-// Errors that aren't about one field, like a missing exchange rate
-function describeSaveError(error: Error): string | null {
-  if (Object.keys(toFieldErrors(error)).length > 0) {
-    return null;
-  }
-
-  return error instanceof ApiError && error.serverMessage !== undefined
-    ? error.serverMessage
-    : "Could not save the expense. Try again.";
-}
 
 interface ExpenseFormProps {
   // The expense to edit, or none to add a new one
@@ -133,7 +96,14 @@ function ExpenseFields({
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const currency = currencies.find(({ code }) => code === currencyCode);
-  const saveError = error === null ? null : describeSaveError(error);
+  const saveError =
+    error === null
+      ? null
+      : describeSaveError(
+          error,
+          LABELS,
+          "Could not save the expense. Try again.",
+        );
 
   // Editing a field clears its error and the last save's message
   function edited(field: FieldName) {
@@ -212,7 +182,7 @@ function ExpenseFields({
               onSaved?.(saved);
             },
             onError: (saveFailure) => {
-              setErrors(toFieldErrors(saveFailure));
+              setErrors(toFieldErrors(saveFailure, LABELS));
             },
           },
         );
