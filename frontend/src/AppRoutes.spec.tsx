@@ -63,12 +63,22 @@ describe("AppRoutes", () => {
     ["/subscriptions", "Subscriptions"],
     ["/subscriptions/new", "Add subscription"],
     ["/subscriptions/s1/edit", "Edit subscription"],
+    ["/settings", "Settings"],
   ])("shows %s", async (path, heading) => {
     renderAt(path);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: heading }),
     ).toBeDefined();
+  });
+
+  it("links to the settings from the header", async () => {
+    renderAt("/settings");
+
+    const link = await screen.findByRole("link", { name: "Settings" });
+
+    expect(link.getAttribute("href")).toBe("/settings");
+    expect(link.getAttribute("aria-current")).toBe("page");
   });
 
   it("marks the current page in the navigation", async () => {
