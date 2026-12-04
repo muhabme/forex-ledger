@@ -165,6 +165,34 @@ describe("Subscriptions", () => {
     });
   });
 
+  describe("GET /api/subscriptions/:id", () => {
+    it("responds with the subscription, as the list shows it", async () => {
+      const created = await create(validSubscription());
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/subscriptions/${String(created.id)}`)
+        .expect(200);
+
+      expect(response.body).toEqual(created);
+    });
+
+    it("responds 404 for an unknown subscription", async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/subscriptions/${UNKNOWN_ID}`)
+        .expect(404);
+
+      expect(response.body).toMatchObject({
+        message: "Subscription not found.",
+      });
+    });
+
+    it("responds 400 for an id that is not an id", async () => {
+      await request(app.getHttpServer())
+        .get("/api/subscriptions/netflix")
+        .expect(400);
+    });
+  });
+
   describe("PATCH /api/subscriptions/:id", () => {
     async function patch(id: string, body: object, status = 200) {
       const response = await request(app.getHttpServer())
@@ -210,6 +238,42 @@ describe("Subscriptions", () => {
         nextBillingDate: "2027-01-10",
         categoryId: subscriptions,
       });
+    });
+
+    // The edit form sends every field, changed or not
+    it("keeps the anchor day when the cycle and date are sent unchanged", async () => {
+      const { id } = await create(
+        validSubscription({ nextBillingDate: "2027-01-31" }),
+      );
+      const stored = connection.collection("subscriptions");
+      const filter = { name: "Netflix" };
+
+      // Where charging the 31st of January leaves it
+      await stored.updateOne(filter, {
+        $set: { nextBillingDate: new Date("2027-02-28T00:00:00Z") },
+      });
+
+      await patch(String(id), {
+        price: 1799,
+        billingCycle: "monthly",
+        nextBillingDate: "2027-02-28",
+      });
+
+      expect(await stored.findOne(filter)).toMatchObject({ anchorDay: 31 });
+    });
+
+    it("starts a new anchor day from a new date", async () => {
+      const { id } = await create(
+        validSubscription({ nextBillingDate: "2027-01-31" }),
+      );
+
+      await patch(String(id), { nextBillingDate: "2027-02-10" });
+
+      expect(
+        await connection
+          .collection("subscriptions")
+          .findOne({ name: "Netflix" }),
+      ).toMatchObject({ anchorDay: 10 });
     });
 
     it("keeps the change when the subscriptions are listed", async () => {

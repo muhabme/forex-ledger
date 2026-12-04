@@ -6,6 +6,7 @@ import { Button } from "@/components/Button/index.ts";
 import { Input } from "@/components/Input/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
+import { findCurrency } from "@/lib/format.ts";
 import { fromMinorUnits, toMinorUnits } from "@/lib/minor-units.ts";
 import { roundAmount } from "@/lib/round-amount.ts";
 import { describeSaveError, toFieldErrors } from "@/lib/save-errors.ts";
@@ -86,8 +87,7 @@ function ExpenseFields({
       ? ""
       : fromMinorUnits(
           expense.amount,
-          currencies.find(({ code }) => code === expense.currency)?.decimals ??
-            2,
+          findCurrency(currencies, expense.currency).decimals,
         ),
   );
   const [date, setDate] = useState(expense?.date ?? today());

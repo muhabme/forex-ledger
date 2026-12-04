@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Subscription } from "@/network/services/subscriptions.service.ts";
+
 import { SubscriptionForm } from "./SubscriptionForm.tsx";
 
 const CURRENCIES = [
@@ -15,14 +17,24 @@ const CATEGORIES = [
   { id: "c2", name: "Health" },
 ];
 
-// Answers the currencies and the categories, and POST /api/subscriptions with
+const GYM: Subscription = {
+  id: "s2",
+  name: "Gym",
+  price: 9800,
+  currency: "JPY",
+  billingCycle: "yearly",
+  nextBillingDate: "2027-03-01",
+  categoryId: "c2",
+};
+
+// Answers the currencies and the categories, and saving (POST or PATCH) with
 // the given response
 function stubApi(
   saved: (body: object) => Response = (body) =>
     Response.json({ id: "s1", ...body }, { status: 201 }),
 ) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
-    if (init?.method === "POST") {
+    if (init?.method === "POST" || init?.method === "PATCH") {
       return Promise.resolve(saved(JSON.parse(init.body as string) as object));
     }
 
@@ -42,14 +54,14 @@ function posted(fetch: ReturnType<typeof stubApi>): unknown[] {
     .map(([, init]) => JSON.parse(init?.body as string) as unknown);
 }
 
-function renderForm(onSaved = vi.fn()) {
+function renderForm(onSaved = vi.fn(), subscription?: Subscription) {
   render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <SubscriptionForm onSaved={onSaved} />
+      <SubscriptionForm subscription={subscription} onSaved={onSaved} />
     </QueryClientProvider>,
   );
 
@@ -195,5 +207,28 @@ describe("SubscriptionForm", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Could not save the subscription. Try again.",
     );
+  });
+
+  it("edits a subscription, starting from its values", async () => {
+    const fetch = stubApi((body) => Response.json({ id: "s2", ...body }));
+    const onSaved = renderForm(vi.fn(), GYM);
+
+    expect((await findField("Name")).value).toBe("Gym");
+    expect((await findField("Price")).value).toBe("9800");
+    expect((await findField("Billing cycle")).value).toBe("yearly");
+    expect((await findField("Next charge")).value).toBe("2027-03-01");
+    expect((await findField("Category")).value).toBe("c2");
+
+    await fill({ Price: "12000" });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await vi.waitFor(() => {
+      expect(onSaved).toHaveBeenCalledWith({ ...GYM, price: 12000 });
+    });
+    expect(
+      fetch.mock.calls
+        .filter(([, init]) => init?.method === "PATCH")
+        .map(([url]) => url),
+    ).toEqual(["/api/subscriptions/s2"]);
   });
 });

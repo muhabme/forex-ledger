@@ -50,6 +50,29 @@ export class SubscriptionsController {
     );
   }
 
+  @Get(":id")
+  @ApiOperation({ summary: "Get a subscription" })
+  @ApiParam({ name: "id", description: "The subscription's id." })
+  @ApiOkResponse({
+    description: "The subscription.",
+    type: SubscriptionResponse,
+  })
+  @ApiBadRequestResponse({
+    description: "The id is invalid.",
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse({
+    description: "No subscription has this id.",
+    type: ErrorResponse,
+  })
+  async findById(
+    @Param("id", ParseObjectIdPipe) id: Types.ObjectId,
+  ): Promise<SubscriptionResponse> {
+    return SubscriptionResponse.from(
+      await this.subscriptionsService.findById(id),
+    );
+  }
+
   @Post()
   @ApiOperation({
     summary: "Add a subscription",

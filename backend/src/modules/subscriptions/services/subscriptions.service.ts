@@ -53,15 +53,23 @@ export class SubscriptionsService {
     return this.subscriptionModel.find().sort({ nextBillingDate: 1, name: 1 });
   }
 
-  async update(
-    id: Types.ObjectId,
-    request: UpdateSubscriptionRequest,
-  ): Promise<SubscriptionDocument> {
+  async findById(id: Types.ObjectId): Promise<SubscriptionDocument> {
     const subscription = await this.subscriptionModel.findById(id);
 
     if (subscription === null) {
       throw new NotFoundException("Subscription not found.");
     }
+
+    return subscription;
+  }
+
+  // A new cycle or date starts a new anchor day. The same values sent again
+  // keep it, so a charge moved to a short month's end stays on the 31st
+  async update(
+    id: Types.ObjectId,
+    request: UpdateSubscriptionRequest,
+  ): Promise<SubscriptionDocument> {
+    const subscription = await this.findById(id);
 
     if (request.name !== undefined) {
       subscription.name = request.name;
@@ -75,12 +83,18 @@ export class SubscriptionsService {
       subscription.currency = request.currency;
     }
 
-    if (request.billingCycle !== undefined) {
+    if (
+      request.billingCycle !== undefined &&
+      request.billingCycle !== subscription.billingCycle
+    ) {
       subscription.billingCycle = request.billingCycle;
       subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }
 
-    if (request.nextBillingDate !== undefined) {
+    if (
+      request.nextBillingDate !== undefined &&
+      request.nextBillingDate !== fromUtcDay(subscription.nextBillingDate)
+    ) {
       subscription.nextBillingDate = toUtcDay(request.nextBillingDate);
       subscription.anchorDay = subscription.nextBillingDate.getUTCDate();
     }

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 
-import { ApiError } from "@/network/client/api-client.ts";
+import { retryUnlessNotFound } from "@/network/queries/retry.ts";
 import { summaryQueryKeys } from "@/network/queries/summary.ts";
 import type {
   CreateExpenseRequest,
@@ -32,10 +32,7 @@ export const expensesQueryOptions = {
     queryOptions({
       queryKey: expensesQueryKeys.detail(id),
       queryFn: () => fetchExpense(id),
-      // Asking again won't bring back a deleted expense
-      retry: (failureCount, error) =>
-        !(error instanceof ApiError && error.status === 404) &&
-        failureCount < 3,
+      retry: retryUnlessNotFound,
     }),
 };
 

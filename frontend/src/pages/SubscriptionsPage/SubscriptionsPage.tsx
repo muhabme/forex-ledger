@@ -89,15 +89,23 @@ function SubscriptionList({
     <ul
       aria-label="Subscriptions, next charge first"
       // grid-cols-1 keeps a long name from stretching the list off screen
-      className="grid grid-cols-1 divide-y divide-border rounded-control border border-border bg-surface shadow-card"
+      className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-control border border-border bg-surface shadow-card"
     >
       {subscriptions.map((subscription) => (
         <li
           key={subscription.id}
-          className="flex items-start justify-between gap-4 px-5 py-4"
+          // The name's link covers the whole row, and the row shows its focus
+          className="relative flex items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-background has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-secondary"
         >
           <div className="min-w-0">
-            <p className="truncate font-semibold">{subscription.name}</p>
+            <p className="truncate font-semibold">
+              <Link
+                to={`/subscriptions/${subscription.id}/edit`}
+                className="outline-none after:absolute after:inset-0"
+              >
+                {subscription.name}
+              </Link>
+            </p>
             <p className="mt-0.5 text-sm text-muted">
               {BILLING_CYCLE_LABELS[subscription.billingCycle]} ·{" "}
               {categories.find(({ id }) => id === subscription.categoryId)

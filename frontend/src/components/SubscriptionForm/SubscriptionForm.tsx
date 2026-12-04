@@ -7,7 +7,8 @@ import { Input } from "@/components/Input/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
 import { BILLING_CYCLE_LABELS } from "@/lib/billing-cycle.ts";
-import { toMinorUnits } from "@/lib/minor-units.ts";
+import { findCurrency } from "@/lib/format.ts";
+import { fromMinorUnits, toMinorUnits } from "@/lib/minor-units.ts";
 import { roundAmount } from "@/lib/round-amount.ts";
 import { describeSaveError, toFieldErrors } from "@/lib/save-errors.ts";
 import { today } from "@/lib/today.ts";
@@ -44,10 +45,15 @@ const BILLING_CYCLES = Object.entries(BILLING_CYCLE_LABELS).map(
 );
 
 interface SubscriptionFormProps {
+  // The subscription to edit, or none to add a new one
+  subscription?: Subscription;
   onSaved: (subscription: Subscription) => void;
 }
 
-export function SubscriptionForm({ onSaved }: SubscriptionFormProps) {
+export function SubscriptionForm({
+  subscription,
+  onSaved,
+}: SubscriptionFormProps) {
   const currenciesQuery = useQuery(currenciesQueryOptions.list());
   const categoriesQuery = useQuery(categoriesQueryOptions.list());
 
@@ -67,6 +73,7 @@ export function SubscriptionForm({ onSaved }: SubscriptionFormProps) {
             <SubscriptionFields
               currencies={currencies}
               categories={categories}
+              subscription={subscription}
               onSaved={onSaved}
             />
           )}
@@ -79,21 +86,38 @@ export function SubscriptionForm({ onSaved }: SubscriptionFormProps) {
 function SubscriptionFields({
   currencies,
   categories,
+  subscription,
   onSaved,
 }: SubscriptionFormProps & {
   currencies: Currency[];
   categories: Category[];
 }) {
   const queryClient = useQueryClient();
+  const isNew = subscription === undefined;
   const { mutate, isPending, error, reset } = useMutation(
-    subscriptionsMutationOptions.create(queryClient),
+    isNew
+      ? subscriptionsMutationOptions.create(queryClient)
+      : subscriptionsMutationOptions.update(queryClient, subscription.id),
   );
-  const [name, setName] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("");
-  const [price, setPrice] = useState("");
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
-  const [nextBillingDate, setNextBillingDate] = useState(today);
-  const [categoryId, setCategoryId] = useState("");
+  const [name, setName] = useState(subscription?.name ?? "");
+  const [currencyCode, setCurrencyCode] = useState(
+    subscription?.currency ?? "",
+  );
+  const [price, setPrice] = useState(() =>
+    isNew
+      ? ""
+      : fromMinorUnits(
+          subscription.price,
+          findCurrency(currencies, subscription.currency).decimals,
+        ),
+  );
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(
+    subscription?.billingCycle ?? "monthly",
+  );
+  const [nextBillingDate, setNextBillingDate] = useState(
+    () => subscription?.nextBillingDate ?? today(),
+  );
+  const [categoryId, setCategoryId] = useState(subscription?.categoryId ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const currency = currencies.find(({ code }) => code === currencyCode);
@@ -150,7 +174,7 @@ function SubscriptionFields({
 
   return (
     <form
-      aria-label="Add subscription"
+      aria-label={isNew ? "Add subscription" : "Edit subscription"}
       className="grid gap-5"
       noValidate
       onSubmit={(event) => {
@@ -269,7 +293,7 @@ function SubscriptionFields({
       )}
 
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Saving…" : "Save subscription"}
+        {isPending ? "Saving…" : isNew ? "Save subscription" : "Save changes"}
       </Button>
     </form>
   );

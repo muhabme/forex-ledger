@@ -97,6 +97,16 @@ describe("SubscriptionsPage", () => {
     ]);
   });
 
+  it("links each subscription to its edit page", async () => {
+    stubApi();
+
+    renderPage();
+
+    expect(
+      (await screen.findByRole("link", { name: "Gym" })).getAttribute("href"),
+    ).toBe("/subscriptions/s2/edit");
+  });
+
   it("says when there are none yet", async () => {
     stubApi([]);
 

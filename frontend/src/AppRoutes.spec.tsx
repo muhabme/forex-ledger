@@ -62,6 +62,7 @@ describe("AppRoutes", () => {
   it.each([
     ["/subscriptions", "Subscriptions"],
     ["/subscriptions/new", "Add subscription"],
+    ["/subscriptions/s1/edit", "Edit subscription"],
   ])("shows %s", async (path, heading) => {
     renderAt(path);
 
