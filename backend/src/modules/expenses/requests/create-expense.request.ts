@@ -33,8 +33,7 @@ export class CreateExpenseRequest {
   currency!: string;
 
   @ApiProperty({
-    description:
-      "The day of the expense as YYYY-MM-DD, today or earlier (UTC).",
+    description: "YYYY-MM-DD, at most one day past today in UTC.",
     example: "2026-11-20",
     format: "date",
   })
