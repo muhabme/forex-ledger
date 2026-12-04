@@ -13,6 +13,23 @@ export function formatMoney(
   }).format(amount / 10 ** currency.decimals);
 }
 
+// The fallback shouldn't be needed, every currency the API uses is in the list
+export function findCurrency(
+  currencies: Currency[],
+  code: string,
+): Pick<Currency, "code" | "decimals"> {
+  return (
+    currencies.find((currency) => currency.code === code) ?? {
+      code,
+      decimals: 2,
+    }
+  );
+}
+
+export function formatCount(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 // "2026-11-20" -> "Nov 20"
 export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {

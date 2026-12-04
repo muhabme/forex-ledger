@@ -3,7 +3,10 @@ import { Link, NavLink, Outlet } from "react-router";
 import { Logo } from "@/components/Logo/index.ts";
 import { cn } from "@/lib/cn.ts";
 
-const PAGES = [{ to: "/expenses", label: "Expenses" }];
+const PAGES = [
+  { to: "/", label: "Dashboard" },
+  { to: "/expenses", label: "Expenses" },
+];
 
 export function AppLayout() {
   return (
