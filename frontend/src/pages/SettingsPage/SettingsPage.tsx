@@ -11,7 +11,6 @@ import type { Currency } from "@/api/services/currencies.service.ts";
 import { Button } from "@/components/Button/index.ts";
 import { QueryState } from "@/components/QueryState/index.ts";
 import { Select } from "@/components/Select/index.ts";
-import { useFocusFirstError } from "@/lib/use-focus-first-error.ts";
 
 export function SettingsPage() {
   const settingsQuery = useQuery(settingsQueryOptions.detail());
@@ -64,10 +63,10 @@ function HomeCurrencySetting({
     settingsMutationOptions.update(queryClient),
   );
   const [selected, setSelected] = useState(current);
-  const [isUnchanged, setIsUnchanged] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  // Saving the current currency again converts what a failed change missed
+  const [isFinishing, setIsFinishing] = useState(false);
   const saveRef = useRef<HTMLButtonElement>(null);
-  const { formRef, focusFirstError } = useFocusFirstError();
 
   const selectedName =
     currencies.find(({ code }) => code === selected)?.name ?? selected;
@@ -75,19 +74,11 @@ function HomeCurrencySetting({
   return (
     <div className="grid gap-5">
       <form
-        ref={formRef}
         className="grid gap-5"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-
-          if (selected === current) {
-            setIsUnchanged(true);
-            focusFirstError();
-
-            return;
-          }
-
+          setIsFinishing(selected === current);
           setIsConfirming(true);
         }}
       >
@@ -99,10 +90,8 @@ function HomeCurrencySetting({
             label: `${code} - ${name}`,
           }))}
           value={selected}
-          error={isUnchanged ? "This is already the home currency." : undefined}
           onChange={(event) => {
             setSelected(event.target.value);
-            setIsUnchanged(false);
             setIsConfirming(false);
             reset();
           }}
@@ -111,7 +100,9 @@ function HomeCurrencySetting({
         {/* Always there, screen readers can miss a status added with its text */}
         <p role="status" className="font-semibold text-secondary empty:sr-only">
           {isSuccess && !isConfirming
-            ? `Home currency changed to ${current}.`
+            ? isFinishing
+              ? `Every expense is in ${current}.`
+              : `Home currency changed to ${current}.`
             : null}
         </p>
 
@@ -127,11 +118,14 @@ function HomeCurrencySetting({
           className="rounded-control border border-border-strong bg-background p-5"
         >
           <p id="change-home-currency-question" className="font-semibold">
-            Convert every expense to {selected}?
+            {isFinishing
+              ? `Convert any expense not in ${selected} yet?`
+              : `Convert every expense to ${selected}?`}
           </p>
           <p className="mt-1 text-sm text-muted">
-            Totals will be shown in {selectedName}. Switching back is possible
-            at any time.
+            {isFinishing
+              ? "This finishes a change that was interrupted. Expenses already in this currency stay as they are."
+              : `Totals will be shown in ${selectedName}. Switching back is possible at any time.`}
           </p>
 
           {error === null ? null : (
