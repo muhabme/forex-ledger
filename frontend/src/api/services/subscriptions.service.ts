@@ -36,3 +36,23 @@ export async function createSubscription(
 ): Promise<Subscription> {
   return (await apiClient.post("/subscriptions", request)) as Subscription;
 }
+
+export async function fetchSubscription(id: string): Promise<Subscription> {
+  return (await apiClient.get(
+    `/subscriptions/${encodeURIComponent(id)}`,
+  )) as Subscription;
+}
+
+export async function updateSubscription(
+  id: string,
+  request: CreateSubscriptionRequest,
+): Promise<Subscription> {
+  return (await apiClient.patch(
+    `/subscriptions/${encodeURIComponent(id)}`,
+    request,
+  )) as Subscription;
+}
+
+export async function deleteSubscription(id: string): Promise<void> {
+  await apiClient.delete(`/subscriptions/${encodeURIComponent(id)}`);
+}
