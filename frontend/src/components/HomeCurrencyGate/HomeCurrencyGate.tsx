@@ -63,6 +63,7 @@ function HomeCurrencyPrompt() {
         </h1>
         <p className="mt-1.5 mb-6 text-muted">
           All totals are shown in this currency, subscription charges included.
+          It can be changed later in Settings.
         </p>
 
         <QueryState

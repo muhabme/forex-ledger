@@ -7,6 +7,7 @@ import { DashboardPage } from "@/pages/DashboardPage/index.ts";
 import { EditExpensePage } from "@/pages/EditExpensePage/index.ts";
 import { EditSubscriptionPage } from "@/pages/EditSubscriptionPage/index.ts";
 import { ExpensesPage } from "@/pages/ExpensesPage/index.ts";
+import { SettingsPage } from "@/pages/SettingsPage/index.ts";
 import { SubscriptionsPage } from "@/pages/SubscriptionsPage/index.ts";
 
 export function AppRoutes() {
@@ -23,6 +24,7 @@ export function AppRoutes() {
           path="subscriptions/:id/edit"
           element={<EditSubscriptionPage />}
         />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
