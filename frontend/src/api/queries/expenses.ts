@@ -40,7 +40,7 @@ export const expensesQueryOptions = {
 };
 
 // The expense can be in any month
-function reloadMonths(queryClient: QueryClient) {
+export function reloadMonths(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: expensesQueryKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: summaryQueryKeys.all() }),

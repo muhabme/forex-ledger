@@ -6,16 +6,17 @@ import { cn } from "@/lib/cn.ts";
 const PAGES = [
   { to: "/", label: "Dashboard" },
   { to: "/expenses", label: "Expenses" },
+  { to: "/subscriptions", label: "Subscriptions" },
 ];
 
 export function AppLayout() {
   return (
     <>
       <header className="sticky top-0 z-10 bg-primary text-background">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4 md:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-4 px-4 sm:gap-6 md:px-8">
           <Link className="inline-flex items-center gap-2.5" to="/">
             <Logo className="size-7" />
-            <span className="font-heading text-lg font-bold tracking-[-0.01em]">
+            <span className="sr-only font-heading text-lg font-bold tracking-[-0.01em] sm:not-sr-only">
               ForexLedger
             </span>
           </Link>
@@ -28,7 +29,7 @@ export function AppLayout() {
                     to={to}
                     className={({ isActive }) =>
                       cn(
-                        "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-background/75 transition-colors hover:text-background focus-visible:outline-2 focus-visible:outline-accent",
+                        "inline-flex min-h-11 items-center rounded-control px-2 text-sm sm:px-3 font-semibold text-background/75 transition-colors hover:text-background focus-visible:outline-2 focus-visible:outline-accent",
                         isActive && "text-accent hover:text-accent",
                       )
                     }
